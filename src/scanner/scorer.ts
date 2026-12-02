@@ -345,30 +345,55 @@ export function buildComplianceReport(
     });
   }
 
-  // 6. 41-FZ Foreign Messengers
+  // 6. 41-FZ Foreign Messengers (distinguish support/bots/WhatsApp from public Telegram channels)
   if (dom.foreignMessengerLinks.length > 0) {
-    const uniqueMessengers = Array.from(
-      new Set(dom.foreignMessengerLinks.map((m) => m.messenger)),
+    const directLinks = dom.foreignMessengerLinks.filter(
+      (m) => m.isDirectSupportOrBot,
     );
-    const uniqueLinks = Array.from(
-      new Set(
-        dom.foreignMessengerLinks.map((m) => `${m.messenger}: ${m.href}`),
-      ),
+    const channelLinks = dom.foreignMessengerLinks.filter(
+      (m) => !m.isDirectSupportOrBot,
     );
-    findings.push({
-      code: "FOREIGN_MESSENGERS_41FZ",
-      severity: "high",
-      lawRef: "41-ФЗ, ст. 13.11.2 КоАП РФ",
-      title: `Ссылки/виджеты иностранных мессенджеров (${uniqueMessengers.join(", ")})`,
-      description:
-        "Передача клиентам платёжных документов, персональных данных и конфиденциальных консультаций через иностранные мессенджеры ограничена/запрещена 41-ФЗ для ряда субъектов и несёт риск штрафов и блокировок канала связи.",
-      evidence: uniqueLinks.slice(0, 4).join("; "),
-      fineMinRub: 100_000,
-      fineMaxRub: 700_000,
-      fixHint:
-        "Переведите передачу сканов, договоров и персональных консультаций в защищённый мини-портал Shield152 (41-ФЗ).",
-      autoFixableByShield: false,
-    });
+
+    if (directLinks.length > 0) {
+      const uniqueMessengers = Array.from(
+        new Set(directLinks.map((m) => m.messenger)),
+      );
+      const uniqueLinks = Array.from(
+        new Set(directLinks.map((m) => `${m.messenger}: ${m.href}`)),
+      );
+      findings.push({
+        code: "FOREIGN_MESSENGERS_41FZ",
+        severity: "high",
+        lawRef: "41-ФЗ, ст. 13.11.2 КоАП РФ",
+        title: `Каналы поддержки/приёма заявок через иностранные мессенджеры (${uniqueMessengers.join(", ")})`,
+        description:
+          "Передача клиентам платёжных документов, персональных данных и конфиденциальных консультаций через иностранные мессенджеры и боты ограничена/запрещена 41-ФЗ для ряда субъектов и несёт риск штрафов.",
+        evidence: uniqueLinks.slice(0, 4).join("; "),
+        fineMinRub: 100_000,
+        fineMaxRub: 700_000,
+        fixHint:
+          "Переведите приём сканов, договоров и персональных консультаций в защищённый портал Shield152 (41-ФЗ).",
+        autoFixableByShield: false,
+      });
+    } else if (channelLinks.length > 0) {
+      const uniqueChannelLinks = Array.from(
+        new Set(channelLinks.map((m) => `${m.messenger}: ${m.href}`)),
+      );
+      findings.push({
+        code: "TELEGRAM_PUBLIC_CHANNEL_41FZ",
+        severity: "info",
+        lawRef: "41-ФЗ (публичные каналы не запрещены)",
+        title: "Обнаружены ссылки на публичный Telegram-канал / профиль",
+        description:
+          "Публикация ссылок на новостные каналы и блоги в Telegram законом № 41-ФЗ не запрещена. Риск возникает только при использовании мессенджера для приёма ПДн, сканов документов, платёжных сведений и персональной поддержки.",
+        evidence: uniqueChannelLinks.slice(0, 4).join("; "),
+        fineMinRub: 0,
+        fineMaxRub: 0,
+        fixHint:
+          "Если это информационный канал — правки не требуются. Для обмена документами с клиентами используйте портал 41-ФЗ.",
+        autoFixableByShield: false,
+      });
+    }
   }
 
   // 7. Reminder for .ru/.rf/.su domain owners (569-FZ / ESIA identification) + RKN registry check

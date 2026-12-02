@@ -77,3 +77,17 @@ test("analyzeHtmlDom handles Clearfy-style passive cookie banner and instrumenta
   assert.equal(result.hasCookieRejectOption, false);
   assert.equal(result.hasGoogleRecaptchaUrl, true);
 });
+
+test("analyzeHtmlDom separates public Telegram channels from direct support bots", () => {
+  const html = `<!doctype html><html><body>
+    <a href="https://t.me/thesubtext_ru">Наш канал</a>
+    <a href="https://t.me/support_clinic_bot?start=1">Бот</a>
+    <a href="https://t.me/manager_acc">Написать в поддержку</a>
+  </body></html>`;
+
+  const result = analyzeHtmlDom(html, "https://example.ru/");
+  assert.equal(result.foreignMessengerLinks.length, 3);
+  assert.equal(result.foreignMessengerLinks[0]?.isDirectSupportOrBot, false);
+  assert.equal(result.foreignMessengerLinks[1]?.isDirectSupportOrBot, true);
+  assert.equal(result.foreignMessengerLinks[2]?.isDirectSupportOrBot, true);
+});

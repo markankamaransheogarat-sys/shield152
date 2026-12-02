@@ -24,7 +24,11 @@ export interface DomAnalysisResult {
   hasGoogleRecaptchaUrl: boolean;
   detectedInns: string[];
   detectedOgrns: string[];
-  foreignMessengerLinks: Array<{ messenger: string; href: string }>;
+  foreignMessengerLinks: Array<{
+    messenger: string;
+    href: string;
+    isDirectSupportOrBot: boolean;
+  }>;
   foreignOauthButtons: Array<{ provider: string; evidence: string }>;
   staticResourceHostnames: string[];
 }
@@ -82,7 +86,7 @@ export function analyzeHtmlDom(
   let hasPrivacyPolicyLink = false;
   let privacyPolicyUrl: string | null = null;
   let hasSeparateConsentPageLink = false;
-  const foreignMessengerLinks: Array<{ messenger: string; href: string }> = [];
+  const foreignMessengerLinks: DomAnalysisResult["foreignMessengerLinks"] = [];
   const foreignOauthButtons: Array<{ provider: string; evidence: string }> = [];
 
   $("a[href]").each((_, el) => {
@@ -104,13 +108,35 @@ export function analyzeHtmlDom(
     }
 
     if (/wa\.me\/|api\.whatsapp\.com|whatsapp:\/\//i.test(href)) {
-      foreignMessengerLinks.push({ messenger: "WhatsApp", href });
+      foreignMessengerLinks.push({
+        messenger: "WhatsApp",
+        href,
+        isDirectSupportOrBot: true,
+      });
     } else if (/t\.me\/|telegram\.me\/|tg:\/\//i.test(href)) {
-      foreignMessengerLinks.push({ messenger: "Telegram", href });
+      const aria = $(el).attr("aria-label") ?? "";
+      const isBotOrDirect =
+        /bot\b|[?&](start|text)=|tg:\/\/resolve/i.test(href) ||
+        /(написать|поддерж|консульт|заявк|менеджер|документ|паспорт|анализ|чат|связ)/i.test(
+          `${text} ${aria}`,
+        );
+      foreignMessengerLinks.push({
+        messenger: "Telegram",
+        href,
+        isDirectSupportOrBot: isBotOrDirect,
+      });
     } else if (/viber\.com|viber:\/\//i.test(href)) {
-      foreignMessengerLinks.push({ messenger: "Viber", href });
+      foreignMessengerLinks.push({
+        messenger: "Viber",
+        href,
+        isDirectSupportOrBot: true,
+      });
     } else if (/discord\.gg|discord\.com\/invite/i.test(href)) {
-      foreignMessengerLinks.push({ messenger: "Discord", href });
+      foreignMessengerLinks.push({
+        messenger: "Discord",
+        href,
+        isDirectSupportOrBot: true,
+      });
     }
 
     if (

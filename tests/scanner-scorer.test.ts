@@ -57,6 +57,31 @@ test("buildComplianceReport computes high risk for vulnerable site and low risk 
   assert.ok(
     vulnReport.findings.some((f) => f.code === "FOREIGN_MESSENGERS_41FZ"),
   );
+
+  const channelDom = analyzeHtmlDom(
+    `<a href="https://t.me/thesubtext_ru">Наш Telegram</a><a href="/privacy">Политика ПДн</a><footer>ИНН 7701234567</footer>`,
+    "https://media.ru",
+  );
+  const channelReport = buildComplianceReport({
+    url: "https://media.ru",
+    hostname: "media.ru",
+    resolvedIps: ["1.2.3.4"],
+    mxHosts: [],
+    serverHeader: "nginx",
+    foreignHostHint: null,
+    engine: "http-fallback",
+    cookiesBeforeConsent: [],
+    foreignRequests: [],
+    dom: channelDom,
+    hasEsiaDomainReminder: false,
+  });
+  assert.equal(channelReport.score, 100);
+  assert.equal(channelReport.fineMaxRub, 0);
+  assert.ok(
+    channelReport.findings.some(
+      (f) => f.code === "TELEGRAM_PUBLIC_CHANNEL_41FZ" && f.severity === "info",
+    ),
+  );
 });
 
 test("scanWebsite runs live Playwright scan against local test HTML fixture", async () => {
@@ -67,7 +92,7 @@ test("scanWebsite runs live Playwright scan against local test HTML fixture", as
     });
     res.end(`<!doctype html><html><head></head><body>
       <form><input type="tel" name="phone" /></form>
-      <a href="https://t.me/myclinic">Telegram</a>
+      <a href="https://t.me/myclinic_bot?start=1">Поддержка</a>
     </body></html>`);
   });
 
