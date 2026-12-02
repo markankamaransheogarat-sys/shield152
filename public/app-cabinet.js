@@ -10,6 +10,9 @@
   let roomsCache = [];
   let activeRoomId = "";
   let activeCms = "html";
+  let billingCycle = "monthly";
+  let plansCache = [];
+  let allowDemoBilling = false;
 
   const TAB_TITLES = {
     overview: "Готовность сайта и подключение",
@@ -18,6 +21,7 @@
     documents: "Локальные нормативные акты и РКН",
     portal: "Защищённый обмен документами (41-ФЗ)",
     monitor: "Мониторинг изменений 24/7",
+    billing: "Аккаунт 149-ФЗ и Оплата",
   };
 
   const CMS_GUIDES = {
@@ -98,6 +102,7 @@
     if (tab === "documents") loadDocuments();
     if (tab === "portal") loadPortalRooms();
     if (tab === "monitor") loadAlerts();
+    if (tab === "billing") loadBillingAndAuth();
   }
 
   // --- Load sites & readiness ---
@@ -738,6 +743,280 @@
         `/api/v1/scans/${encodeURIComponent(site.last_scan_id)}/report?${q.toString()}`,
         "_blank",
       );
+    });
+
+  // --- Sprint 4: 149-FZ Auth & Billing ---
+  async function loadBillingAndAuth() {
+    const [meRes, plansRes, subRes, invRes] = await Promise.all([
+      authFetch("/api/v1/auth/me"),
+      fetch("/api/v1/billing/plans"),
+      authFetch("/api/v1/billing/subscription"),
+      authFetch("/api/v1/billing/invoices"),
+    ]);
+
+    if (meRes.ok) {
+      const me = await meRes.json();
+      const pill = document.getElementById("auth-status-pill");
+      const summary = document.getElementById("auth-user-summary");
+      const logoutBtn = document.getElementById("btn-auth-logout");
+      if (me.user) {
+        pill.className = "badge good";
+        pill.textContent = "Аккаунт привязан";
+        summary.textContent = `Вы вошли как ${me.user.email}. Воркспейс: ${me.workspace?.name || "Кабинет"}.`;
+        document.getElementById("auth-email").value = me.user.email;
+        logoutBtn.style.display = "inline-flex";
+      } else {
+        pill.className = "badge neutral";
+        pill.textContent = "Гость (ключ браузера)";
+        summary.textContent =
+          "Привяжите рабочий email через одноразовый код, чтобы не потерять доступ и историю счетов.";
+        logoutBtn.style.display = "none";
+      }
+    }
+
+    if (plansRes.ok) {
+      const pData = await plansRes.json();
+      plansCache = pData.plans || [];
+      allowDemoBilling = Boolean(pData.allowDemoBilling);
+      renderBillingPlans();
+    }
+
+    if (subRes.ok) {
+      const sData = await subRes.json();
+      const sub = sData.subscription;
+      const usage = sData.usage || { sitesUsed: 0, sitesLimit: 1 };
+      const planName = sData.plan?.nameRu || sub.plan_id;
+      const periodStr = sub.current_period_end
+        ? ` · действует до ${new Date(sub.current_period_end).toLocaleDateString("ru-RU")}`
+        : "";
+      document.getElementById("billing-sub-summary").innerHTML =
+        `Тариф: <strong>${esc(planName)}</strong> <span class="badge good">${esc(sub.status)}</span>${esc(periodStr)}`;
+      const pct = Math.min(
+        100,
+        Math.round((usage.sitesUsed / Math.max(1, usage.sitesLimit)) * 100),
+      );
+      document.getElementById("billing-usage-bar").style.width = `${pct}%`;
+      document.getElementById("billing-usage-text").textContent =
+        `Сайтов подключено: ${usage.sitesUsed} из ${usage.sitesLimit}`;
+    }
+
+    if (invRes.ok) {
+      const iData = await invRes.json();
+      renderInvoices(iData.invoices || []);
+    }
+  }
+
+  function renderBillingPlans() {
+    const grid = document.getElementById("billing-plans-grid");
+    const paidPlans = plansCache.filter((p) => p.id !== "free");
+    grid.innerHTML = paidPlans
+      .map((plan) => {
+        const price =
+          billingCycle === "yearly"
+            ? plan.yearlyPriceRub
+            : plan.monthlyPriceRub;
+        const unit = billingCycle === "yearly" ? "₽/год" : "₽/мес";
+        return `<div class="card" style="margin:0; border:1px solid var(--border);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <strong>${esc(plan.nameRu)}</strong>
+            <span class="badge neutral">до ${esc(plan.sitesLimit)} сайтов</span>
+          </div>
+          <div style="font-size:22px; font-weight:700; margin-bottom:6px;">
+            ${price.toLocaleString("ru-RU")} <span style="font-size:13px; font-weight:400; color:var(--muted)">${unit}</span>
+          </div>
+          <div class="muted" style="font-size:12.5px; margin-bottom:10px;">${esc(plan.description)}</div>
+          <ul style="margin:0 0 12px; padding-left:18px; font-size:12.5px;">
+            ${(plan.features || []).map((f) => `<li>${esc(f)}</li>`).join("")}
+          </ul>
+          <button type="button" class="btn btn-secondary btn-sm choose-plan-btn" data-plan="${esc(plan.id)}">Выбрать «${esc(plan.nameRu)}»</button>
+        </div>`;
+      })
+      .join("");
+
+    grid.querySelectorAll(".choose-plan-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("bill-plan-select").value = btn.dataset.plan;
+      });
+    });
+  }
+
+  function renderInvoices(invoices) {
+    const container = document.getElementById("billing-invoices-list");
+    if (!invoices.length) {
+      container.innerHTML = '<div class="muted">Счетов пока нет.</div>';
+      return;
+    }
+    container.innerHTML = `<table class="table">
+      <thead>
+        <tr>
+          <th>№ Счёта</th>
+          <th>Тариф</th>
+          <th>Сумма</th>
+          <th>Способ</th>
+          <th>Статус</th>
+          <th>Действия</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${invoices
+          .map((inv) => {
+            const statusBadge =
+              inv.status === "paid"
+                ? '<span class="badge good">Оплачен</span>'
+                : '<span class="badge warn">Ожидает</span>';
+            const demoBtn =
+              inv.status !== "paid" && allowDemoBilling
+                ? `<button type="button" class="btn btn-primary btn-sm inv-demo-pay-btn" data-id="${esc(inv.id)}">Подтвердить (Демо)</button>`
+                : "";
+            const payUrlBtn = inv.payment_url
+              ? `<a class="btn btn-primary btn-sm" href="${esc(inv.payment_url)}" target="_blank">Оплатить ↗</a>`
+              : "";
+            return `<tr>
+              <td><strong>${esc(inv.invoice_number)}</strong></td>
+              <td>${esc(inv.plan_id)} (${inv.billing_cycle === "yearly" ? "год" : "мес"})</td>
+              <td>${Number(inv.amount_rub).toLocaleString("ru-RU")} ₽</td>
+              <td>${inv.payment_method === "yookassa" ? "ЮKassa" : "Счёт Б2Б"}</td>
+              <td>${statusBadge}</td>
+              <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm inv-open-html-btn" data-id="${esc(inv.id)}">Счёт PDF/HTML</button>
+                ${payUrlBtn}
+                ${demoBtn}
+              </td>
+            </tr>`;
+          })
+          .join("")}
+      </tbody>
+    </table>`;
+
+    container.querySelectorAll(".inv-open-html-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const res = await authFetch(
+          `/api/v1/billing/invoices/${encodeURIComponent(btn.dataset.id)}/html`,
+        );
+        if (!res.ok) return alert("Не удалось открыть счёт.");
+        const html = await res.text();
+        const blobUrl = URL.createObjectURL(
+          new Blob([html], { type: "text/html;charset=utf-8" }),
+        );
+        window.open(blobUrl, "_blank");
+      });
+    });
+
+    container.querySelectorAll(".inv-demo-pay-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const res = await authFetch(
+          `/api/v1/billing/invoices/${encodeURIComponent(btn.dataset.id)}/confirm-demo`,
+          { method: "POST" },
+        );
+        if (res.ok) {
+          await loadBillingAndAuth();
+        } else {
+          const d = await res.json();
+          alert(d.message || "Ошибка подтверждения");
+        }
+      });
+    });
+  }
+
+  document.querySelectorAll(".billing-cycle-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      billingCycle = btn.dataset.cycle;
+      document.querySelectorAll(".billing-cycle-btn").forEach((b) => {
+        b.className =
+          b.dataset.cycle === billingCycle
+            ? "btn btn-primary btn-sm billing-cycle-btn"
+            : "btn btn-secondary btn-sm billing-cycle-btn";
+      });
+      renderBillingPlans();
+    });
+  });
+
+  document
+    .getElementById("auth-request-form")
+    .addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("auth-email").value.trim();
+      const hint = document.getElementById("auth-otp-hint");
+      hint.textContent = "Отправка одноразового кода...";
+      const res = await fetch("/api/v1/auth/request-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        hint.textContent = data.message || "Ошибка отправки кода";
+        return;
+      }
+      hint.textContent = data.devCode
+        ? `Код отправлен. Демо-режим: ваш код ${data.devCode} (действует 10 мин).`
+        : "Код отправлен на ваш email. Введите его ниже.";
+    });
+
+  document
+    .getElementById("auth-verify-form")
+    .addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("auth-email").value.trim();
+      const code = document.getElementById("auth-code").value.trim();
+      const headers = { "Content-Type": "application/json" };
+      if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+
+      const res = await fetch("/api/v1/auth/verify-code", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ email, code }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return alert(data.message || "Неверный код");
+      }
+      apiKey = data.sessionToken;
+      localStorage.setItem(LS_KEY, apiKey);
+      document.getElementById("auth-code").value = "";
+      document.getElementById("auth-otp-hint").textContent =
+        "Вход выполнен успешно ✓";
+      await loadSites();
+      await loadBillingAndAuth();
+    });
+
+  document
+    .getElementById("btn-auth-logout")
+    .addEventListener("click", async () => {
+      await authFetch("/api/v1/auth/logout", { method: "POST" });
+      localStorage.removeItem(LS_KEY);
+      apiKey = "";
+      activeSiteId = "";
+      await loadSites();
+      await loadBillingAndAuth();
+    });
+
+  document
+    .getElementById("billing-invoice-form")
+    .addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        planId: document.getElementById("bill-plan-select").value,
+        billingCycle,
+        paymentMethod: document.getElementById("bill-method-select").value,
+        buyerName: document.getElementById("bill-buyer-name").value.trim(),
+        buyerInn: document.getElementById("bill-buyer-inn").value.trim(),
+        buyerKpp: document.getElementById("bill-buyer-kpp").value.trim(),
+        buyerEmail: document.getElementById("bill-buyer-email").value.trim(),
+      };
+      const res = await authFetch("/api/v1/billing/invoices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return alert(data.message || "Ошибка создания счёта");
+      }
+      if (data.invoice?.payment_url) {
+        window.open(data.invoice.payment_url, "_blank");
+      }
+      await loadBillingAndAuth();
     });
 
   loadSites();

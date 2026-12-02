@@ -1,10 +1,16 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { sha256 } from "./crypto.js";
-import type { ShieldRepository, WorkspaceRecord } from "../db/repositories.js";
+import type {
+  ShieldRepository,
+  UserRecord,
+  WorkspaceRecord,
+} from "../db/repositories.js";
 
 declare module "fastify" {
   interface FastifyRequest {
     workspace?: WorkspaceRecord;
+    user?: UserRecord;
+    sessionTokenHash?: string;
   }
 }
 
@@ -27,7 +33,38 @@ export function extractApiKey(request: FastifyRequest): string | null {
 }
 
 /**
- * Builds a Fastify preHandler that verifies workspace ownership via API key hash.
+ * Resolves workspace and optional user from either a workspace API key (`sh152_*`)
+ * or a 149-FZ Email OTP session token (`shs_*`).
+ */
+export function resolveAuthContext(
+  repo: ShieldRepository,
+  key: string,
+): {
+  workspace: WorkspaceRecord;
+  user?: UserRecord;
+  sessionTokenHash?: string;
+} | null {
+  const tokenHash = sha256(key);
+  if (key.startsWith("shs_")) {
+    const active = repo.findActiveSessionByTokenHash(tokenHash);
+    if (!active) return null;
+    return {
+      workspace: active.workspace,
+      user: active.user,
+      sessionTokenHash: tokenHash,
+    };
+  }
+  const ws = repo.findWorkspaceByKeyHash(tokenHash);
+  if (!ws) return null;
+  const owner = repo.findUserByWorkspaceId(ws.id);
+  return {
+    workspace: ws,
+    user: owner,
+  };
+}
+
+/**
+ * Builds a Fastify preHandler that verifies workspace ownership via API key or session token.
  */
 export function requireWorkspaceAuth(repo: ShieldRepository) {
   return async (request: AuthenticatedRequest, reply: FastifyReply) => {
@@ -36,17 +73,19 @@ export function requireWorkspaceAuth(repo: ShieldRepository) {
       return reply.code(401).send({
         error: "UNAUTHORIZED",
         message:
-          "Требуется ключ рабочего пространства (Authorization: Bearer ...)",
+          "Требуется авторизация (ключ рабочего пространства или токен сессии)",
       });
     }
-    const ws = repo.findWorkspaceByKeyHash(sha256(key));
-    if (!ws) {
+    const resolved = resolveAuthContext(repo, key);
+    if (!resolved) {
       return reply.code(401).send({
         error: "INVALID_KEY",
-        message: "Недействительный ключ рабочего пространства",
+        message: "Недействительный ключ или истёкшая сессия",
       });
     }
-    request.workspace = ws;
+    request.workspace = resolved.workspace;
+    request.user = resolved.user;
+    request.sessionTokenHash = resolved.sessionTokenHash;
   };
 }
 

@@ -14,6 +14,19 @@ export interface AppConfig {
   monitorIntervalMs: number;
   dadataApiKey: string;
   telegramBotToken: string;
+  allowDemoAuthCode: boolean;
+  allowDemoBilling: boolean;
+  yookassaShopId: string;
+  yookassaSecretKey: string;
+  supplierName: string;
+  supplierInn: string;
+  supplierKpp: string;
+  supplierOgrn: string;
+  supplierAddress: string;
+  supplierBank: string;
+  supplierBik: string;
+  supplierAccount: string;
+  supplierCorrAccount: string;
 }
 
 /**
@@ -36,6 +49,12 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     process.env.PUBLIC_BASE_URL ??
     `http://localhost:${port}`
   ).replace(/\/+$/, "");
+
+  const isProd = process.env.NODE_ENV === "production";
+  const yookassaShopId =
+    overrides.yookassaShopId ?? process.env.YOOKASSA_SHOP_ID ?? "";
+  const yookassaSecretKey =
+    overrides.yookassaSecretKey ?? process.env.YOOKASSA_SECRET_KEY ?? "";
 
   return {
     port,
@@ -60,5 +79,32 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     dadataApiKey: overrides.dadataApiKey ?? process.env.DADATA_API_KEY ?? "",
     telegramBotToken:
       overrides.telegramBotToken ?? process.env.TELEGRAM_BOT_TOKEN ?? "",
+    allowDemoAuthCode:
+      overrides.allowDemoAuthCode ??
+      (process.env.ALLOW_DEMO_AUTH_CODE
+        ? process.env.ALLOW_DEMO_AUTH_CODE === "true"
+        : !isProd),
+    allowDemoBilling:
+      overrides.allowDemoBilling ??
+      (process.env.ALLOW_DEMO_BILLING
+        ? process.env.ALLOW_DEMO_BILLING === "true"
+        : !isProd && !yookassaShopId),
+    yookassaShopId,
+    yookassaSecretKey,
+    supplierName:
+      overrides.supplierName ??
+      process.env.SUPPLIER_NAME ??
+      "ИП / ООО «Щит-152» (заполните SUPPLIER_NAME в .env)",
+    supplierInn: overrides.supplierInn ?? process.env.SUPPLIER_INN ?? "",
+    supplierKpp: overrides.supplierKpp ?? process.env.SUPPLIER_KPP ?? "",
+    supplierOgrn: overrides.supplierOgrn ?? process.env.SUPPLIER_OGRN ?? "",
+    supplierAddress:
+      overrides.supplierAddress ?? process.env.SUPPLIER_ADDRESS ?? "",
+    supplierBank: overrides.supplierBank ?? process.env.SUPPLIER_BANK ?? "",
+    supplierBik: overrides.supplierBik ?? process.env.SUPPLIER_BIK ?? "",
+    supplierAccount:
+      overrides.supplierAccount ?? process.env.SUPPLIER_ACCOUNT ?? "",
+    supplierCorrAccount:
+      overrides.supplierCorrAccount ?? process.env.SUPPLIER_CORR_ACCOUNT ?? "",
   };
 }

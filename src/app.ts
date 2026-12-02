@@ -7,6 +7,8 @@ import type { AppConfig } from "./config.js";
 import { openDatabase } from "./db/database.js";
 import { ShieldRepository } from "./db/repositories.js";
 import { MAX_PORTAL_FILE_BYTES } from "./portal/vault.js";
+import { registerAuthRoutes } from "./routes/auth.routes.js";
+import { registerBillingRoutes } from "./routes/billing.routes.js";
 import { registerConsentRoutes } from "./routes/consents.routes.js";
 import { registerDocsRoutes } from "./routes/docs.routes.js";
 import { registerLookupRoutes } from "./routes/lookup.routes.js";
@@ -65,6 +67,8 @@ export async function buildApp(config: AppConfig): Promise<AppContext> {
     return reply.sendFile("app.html");
   });
 
+  registerAuthRoutes(app, repo, config);
+  registerBillingRoutes(app, repo, config);
   registerScanRoutes(app, repo, config);
   registerSiteRoutes(app, repo, config);
   registerWidgetRoutes(app, repo, config);

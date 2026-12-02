@@ -111,6 +111,18 @@ export function registerSiteRoutes(
     }
 
     try {
+      const subscription = repo.getOrCreateSubscription(request.workspace!.id);
+      const existingSites = repo.listSitesByWorkspace(request.workspace!.id);
+      if (existingSites.length >= subscription.sites_limit) {
+        return reply.code(403).send({
+          error: "PLAN_LIMIT_REACHED",
+          message: `Достигнут лимит сайтов (${subscription.sites_limit}) на текущем тарифе «${subscription.plan_id}». Перейдите на тариф «Бизнес» или «Агентство».`,
+          sitesUsed: existingSites.length,
+          sitesLimit: subscription.sites_limit,
+          planId: subscription.plan_id,
+        });
+      }
+
       const target = await validateScanTarget(parsed.data.url, {
         allowLocal: config.allowLocalScanTargets,
         allowSelfOrigin: config.publicBaseUrl,

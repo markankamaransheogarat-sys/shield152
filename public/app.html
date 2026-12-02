@@ -108,6 +108,18 @@
             </svg>
             <span>Мониторинг 24/7</span>
           </button>
+          <button class="tab-btn" data-tab="billing">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <rect width="20" height="14" x="2" y="5" rx="2" />
+              <line x1="2" x2="22" y1="10" y2="10" />
+            </svg>
+            <span>Аккаунт и Оплата</span>
+          </button>
         </nav>
 
         <div class="sidebar-footer">
@@ -812,6 +824,259 @@
                     Открыть White-Label отчёт ↗
                   </button>
                 </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 7: ACCOUNT & BILLING -->
+          <section id="tab-billing" class="panel">
+            <div class="grid-2">
+              <div class="card">
+                <div
+                  style="
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 8px;
+                    margin-bottom: 10px;
+                  "
+                >
+                  <h2 style="margin: 0; font-size: 16px">
+                    Вход без зарубежного OAuth (149-ФЗ)
+                  </h2>
+                  <span id="auth-status-pill" class="badge neutral">Гость</span>
+                </div>
+                <p
+                  id="auth-user-summary"
+                  class="muted"
+                  style="margin: 0 0 12px"
+                >
+                  Привяжите рабочий email через одноразовый код, чтобы сохранить
+                  доступ к кабинету с любого устройства.
+                </p>
+
+                <form id="auth-request-form" style="margin-bottom: 10px">
+                  <div class="form-grid">
+                    <div class="field">
+                      <label>Email для входа</label>
+                      <input
+                        id="auth-email"
+                        type="email"
+                        placeholder="director@company.ru"
+                        required
+                      />
+                    </div>
+                    <div
+                      class="field"
+                      style="display: flex; align-items: flex-end"
+                    >
+                      <button
+                        class="btn btn-secondary"
+                        id="btn-send-otp"
+                        type="submit"
+                      >
+                        Отправить код
+                      </button>
+                    </div>
+                  </div>
+                </form>
+
+                <div
+                  id="auth-otp-hint"
+                  class="muted"
+                  style="margin-bottom: 10px; font-size: 12.5px"
+                ></div>
+
+                <form id="auth-verify-form">
+                  <div class="form-grid">
+                    <div class="field">
+                      <label>6-значный код из письма</label>
+                      <input
+                        id="auth-code"
+                        type="text"
+                        inputmode="numeric"
+                        maxlength="6"
+                        placeholder="123456"
+                        required
+                      />
+                    </div>
+                    <div
+                      class="field"
+                      style="display: flex; align-items: flex-end; gap: 8px"
+                    >
+                      <button
+                        class="btn btn-primary"
+                        id="btn-verify-otp"
+                        type="submit"
+                      >
+                        Подтвердить вход
+                      </button>
+                      <button
+                        class="btn btn-secondary"
+                        id="btn-auth-logout"
+                        type="button"
+                        style="display: none"
+                      >
+                        Выйти
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+
+              <div class="card">
+                <h2 style="margin: 0 0 10px; font-size: 16px">
+                  Текущая подписка и квота сайтов
+                </h2>
+                <div
+                  id="billing-sub-summary"
+                  style="margin-bottom: 12px; font-size: 14px"
+                >
+                  Загрузка тарифа...
+                </div>
+                <div
+                  style="
+                    height: 8px;
+                    background: var(--border);
+                    border-radius: 999px;
+                    overflow: hidden;
+                    margin-bottom: 8px;
+                  "
+                >
+                  <div
+                    id="billing-usage-bar"
+                    style="
+                      height: 100%;
+                      width: 0%;
+                      background: var(--accent);
+                      transition: width 0.25s;
+                    "
+                  ></div>
+                </div>
+                <div id="billing-usage-text" class="muted"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div
+                style="
+                  display: flex;
+                  justify-content: space-between;
+                  align-items: center;
+                  gap: 12px;
+                  flex-wrap: wrap;
+                  margin-bottom: 14px;
+                "
+              >
+                <div>
+                  <h2 style="margin: 0; font-size: 16px">
+                    Тарифы и выставление счёта Б2Б / ЮKassa
+                  </h2>
+                  <div class="muted">
+                    Оплата картой/СБП или официальным счётом для юрлиц (УСН без
+                    НДС)
+                  </div>
+                </div>
+                <div style="display: flex; gap: 6px">
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm billing-cycle-btn"
+                    data-cycle="monthly"
+                  >
+                    Помесячно
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm billing-cycle-btn"
+                    data-cycle="yearly"
+                  >
+                    На год (выгода ~20%)
+                  </button>
+                </div>
+              </div>
+
+              <div
+                id="billing-plans-grid"
+                class="grid-3"
+                style="margin-bottom: 18px"
+              ></div>
+
+              <form id="billing-invoice-form">
+                <div class="form-grid">
+                  <div class="field">
+                    <label>Выбранный тариф</label>
+                    <select id="bill-plan-select">
+                      <option value="start">Старт (1 сайт)</option>
+                      <option value="business" selected>
+                        Бизнес (до 5 сайтов)
+                      </option>
+                      <option value="agency">
+                        Агентство (до 30 сайтов + White-Label)
+                      </option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Способ оплаты</label>
+                    <select id="bill-method-select">
+                      <option value="invoice_b2b">
+                        Счёт на оплату Б2Б (ООО / ИП)
+                      </option>
+                      <option value="yookassa">
+                        Онлайн картой / СБП (ЮKassa)
+                      </option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Наименование организации / ИП</label>
+                    <input
+                      id="bill-buyer-name"
+                      type="text"
+                      placeholder="ООО «Ромашка» или ИП Иванов И.И."
+                    />
+                  </div>
+                  <div class="field">
+                    <label>ИНН покупателя</label>
+                    <input
+                      id="bill-buyer-inn"
+                      type="text"
+                      placeholder="7700000000"
+                    />
+                  </div>
+                  <div class="field">
+                    <label>КПП (если ООО)</label>
+                    <input
+                      id="bill-buyer-kpp"
+                      type="text"
+                      placeholder="770001001"
+                    />
+                  </div>
+                  <div class="field">
+                    <label>Email для закрывающих документов</label>
+                    <input
+                      id="bill-buyer-email"
+                      type="email"
+                      placeholder="buh@company.ru"
+                    />
+                  </div>
+                </div>
+                <div style="margin-top: 12px; display: flex; gap: 10px">
+                  <button
+                    class="btn btn-primary"
+                    id="btn-create-invoice"
+                    type="submit"
+                  >
+                    Сформировать счёт / Перейти к оплате
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <h2 style="margin: 0 0 10px; font-size: 16px">
+                Выставленные счета и платежи
+              </h2>
+              <div id="billing-invoices-list" class="muted">
+                Счетов пока нет.
               </div>
             </div>
           </section>

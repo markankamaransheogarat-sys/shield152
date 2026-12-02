@@ -1,0 +1,29 @@
+[Unit]
+Description=Shield152 (Щит-152) 152-FZ / 41-FZ / 149-FZ Compliance Platform
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=shield152
+Group=shield152
+WorkingDirectory=/opt/shield152
+EnvironmentFile=/opt/shield152/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/shield152/dist/server.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=shield152
+
+# Hardening & resource guard
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/shield152/data
+MemoryMax=1500M
+
+[Install]
+WantedBy=multi-user.target

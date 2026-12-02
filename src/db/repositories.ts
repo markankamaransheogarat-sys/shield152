@@ -1,14 +1,84 @@
 import type { DatabaseSync } from "node:sqlite";
 import {
+  type BillingCycle,
+  type PlanId,
+  TARIFF_PLANS,
+  getTariffPlan,
+} from "../billing/plans.js";
+import {
   computeConsentRecordHash,
+  generateNumericPin,
   generateToken,
+  hashPin,
   sha256,
+  verifyPin,
 } from "../security/crypto.js";
 
 export interface WorkspaceRecord {
   id: string;
   name: string;
   api_key_hash: string;
+  created_at: string;
+}
+
+export interface UserRecord {
+  id: string;
+  email: string;
+  workspace_id: string;
+  full_name: string;
+  created_at: string;
+  last_login_at: string | null;
+}
+
+export interface AuthCodeRecord {
+  id: string;
+  email: string;
+  code_hash: string;
+  attempts: number;
+  expires_at: string;
+  consumed_at: string | null;
+  created_at: string;
+}
+
+export interface SessionRecord {
+  id: string;
+  user_id: string;
+  workspace_id: string;
+  token_hash: string;
+  expires_at: string;
+  created_at: string;
+}
+
+export interface SubscriptionRecord {
+  workspace_id: string;
+  plan_id: PlanId;
+  billing_cycle: BillingCycle;
+  status: "active" | "past_due" | "canceled";
+  sites_limit: number;
+  portal_enabled: number;
+  monitor_enabled: number;
+  whitelabel_enabled: number;
+  current_period_end: string | null;
+  updated_at: string;
+}
+
+export interface InvoiceRecord {
+  id: string;
+  invoice_number: string;
+  workspace_id: string;
+  plan_id: PlanId;
+  billing_cycle: BillingCycle;
+  amount_rub: number;
+  payment_method: "invoice_b2b" | "yookassa";
+  status: "pending" | "paid" | "canceled";
+  buyer_name: string;
+  buyer_inn: string;
+  buyer_kpp: string;
+  buyer_address: string;
+  buyer_email: string;
+  external_payment_id: string;
+  payment_url: string;
+  paid_at: string | null;
   created_at: string;
 }
 
@@ -666,5 +736,454 @@ export class ShieldRepository {
     return this.db
       .prepare(`SELECT * FROM portal_rooms WHERE expires_at <= ?`)
       .all(nowIso) as unknown as PortalRoomRecord[];
+  }
+
+  // --- 149-FZ Passwordless Email OTP & Sessions ---
+
+  findUserByEmail(email: string): UserRecord | undefined {
+    const normalized = email.trim().toLowerCase();
+    return this.db
+      .prepare(`SELECT * FROM users WHERE email = ?`)
+      .get(normalized) as UserRecord | undefined;
+  }
+
+  findUserById(userId: string): UserRecord | undefined {
+    return this.db.prepare(`SELECT * FROM users WHERE id = ?`).get(userId) as
+      UserRecord | undefined;
+  }
+
+  findUserByWorkspaceId(workspaceId: string): UserRecord | undefined {
+    return this.db
+      .prepare(`SELECT * FROM users WHERE workspace_id = ? LIMIT 1`)
+      .get(workspaceId) as UserRecord | undefined;
+  }
+
+  findOrCreateUserWithWorkspace(input: {
+    email: string;
+    fullName?: string;
+    attachWorkspaceId?: string;
+  }): {
+    user: UserRecord;
+    workspace: WorkspaceRecord;
+    apiKey?: string;
+    createdNewWorkspace: boolean;
+  } {
+    const email = input.email.trim().toLowerCase();
+    const now = new Date().toISOString();
+    const existing = this.findUserByEmail(email);
+
+    if (existing) {
+      this.db
+        .prepare(`UPDATE users SET last_login_at = ? WHERE id = ?`)
+        .run(now, existing.id);
+      const updatedUser = this.findUserById(existing.id)!;
+      const ws = this.db
+        .prepare(`SELECT * FROM workspaces WHERE id = ?`)
+        .get(updatedUser.workspace_id) as unknown as WorkspaceRecord;
+      return {
+        user: updatedUser,
+        workspace: ws,
+        createdNewWorkspace: false,
+      };
+    }
+
+    let workspace: WorkspaceRecord | undefined;
+    let apiKey: string | undefined;
+    let createdNewWorkspace = false;
+
+    if (input.attachWorkspaceId) {
+      const candidate = this.db
+        .prepare(`SELECT * FROM workspaces WHERE id = ?`)
+        .get(input.attachWorkspaceId) as WorkspaceRecord | undefined;
+      const owner = candidate
+        ? this.findUserByWorkspaceId(candidate.id)
+        : undefined;
+      if (candidate && !owner) {
+        workspace = candidate;
+      }
+    }
+
+    if (!workspace) {
+      const created = this.createWorkspace(
+        input.fullName?.trim() || email.split("@")[0] || "Мой проект",
+      );
+      workspace = created.workspace;
+      apiKey = created.apiKey;
+      createdNewWorkspace = true;
+    }
+
+    const userId = `usr_${generateToken(10)}`;
+    this.db
+      .prepare(
+        `INSERT INTO users (id, email, workspace_id, full_name, created_at, last_login_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(userId, email, workspace.id, input.fullName?.trim() ?? "", now, now);
+
+    this.getOrCreateSubscription(workspace.id);
+
+    return {
+      user: this.findUserById(userId)!,
+      workspace,
+      apiKey,
+      createdNewWorkspace,
+    };
+  }
+
+  createAuthCode(
+    email: string,
+    ttlSeconds = 600,
+  ): { codeId: string; code: string; expiresAt: string } {
+    const normalized = email.trim().toLowerCase();
+    const code = generateNumericPin();
+    const codeHash = hashPin(code);
+    const id = `otp_${generateToken(10)}`;
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + ttlSeconds * 1000).toISOString();
+
+    this.db.exec("BEGIN IMMEDIATE;");
+    try {
+      this.db
+        .prepare(
+          `UPDATE auth_codes SET consumed_at = ? WHERE email = ? AND consumed_at IS NULL`,
+        )
+        .run(now.toISOString(), normalized);
+      this.db
+        .prepare(
+          `INSERT INTO auth_codes (id, email, code_hash, attempts, expires_at, consumed_at, created_at)
+           VALUES (?, ?, ?, 0, ?, NULL, ?)`,
+        )
+        .run(id, normalized, codeHash, expiresAt, now.toISOString());
+      this.db.exec("COMMIT;");
+    } catch (err) {
+      this.db.exec("ROLLBACK;");
+      throw err;
+    }
+
+    return { codeId: id, code, expiresAt };
+  }
+
+  verifyAndConsumeAuthCode(
+    email: string,
+    code: string,
+  ):
+    | { ok: true }
+    | {
+        ok: false;
+        reason: "NOT_FOUND" | "EXPIRED" | "TOO_MANY_ATTEMPTS" | "INVALID_CODE";
+      } {
+    const normalized = email.trim().toLowerCase();
+    const nowIso = new Date().toISOString();
+
+    this.db.exec("BEGIN IMMEDIATE;");
+    try {
+      const record = this.db
+        .prepare(
+          `SELECT * FROM auth_codes
+           WHERE email = ? AND consumed_at IS NULL
+           ORDER BY created_at DESC LIMIT 1`,
+        )
+        .get(normalized) as AuthCodeRecord | undefined;
+
+      if (!record) {
+        this.db.exec("COMMIT;");
+        return { ok: false, reason: "NOT_FOUND" };
+      }
+
+      if (record.expires_at <= nowIso) {
+        this.db
+          .prepare(`UPDATE auth_codes SET consumed_at = ? WHERE id = ?`)
+          .run(nowIso, record.id);
+        this.db.exec("COMMIT;");
+        return { ok: false, reason: "EXPIRED" };
+      }
+
+      if (record.attempts >= 5) {
+        this.db
+          .prepare(`UPDATE auth_codes SET consumed_at = ? WHERE id = ?`)
+          .run(nowIso, record.id);
+        this.db.exec("COMMIT;");
+        return { ok: false, reason: "TOO_MANY_ATTEMPTS" };
+      }
+
+      if (!verifyPin(code.trim(), record.code_hash)) {
+        this.db
+          .prepare(`UPDATE auth_codes SET attempts = attempts + 1 WHERE id = ?`)
+          .run(record.id);
+        this.db.exec("COMMIT;");
+        return { ok: false, reason: "INVALID_CODE" };
+      }
+
+      this.db
+        .prepare(`UPDATE auth_codes SET consumed_at = ? WHERE id = ?`)
+        .run(nowIso, record.id);
+      this.db.exec("COMMIT;");
+      return { ok: true };
+    } catch (err) {
+      this.db.exec("ROLLBACK;");
+      throw err;
+    }
+  }
+
+  createSession(
+    userId: string,
+    workspaceId: string,
+    ttlDays = 30,
+  ): { token: string; session: SessionRecord } {
+    const token = `shs_${generateToken(28)}`;
+    const tokenHash = sha256(token);
+    const id = `ses_${generateToken(10)}`;
+    const now = new Date();
+    const expiresAt = new Date(
+      now.getTime() + ttlDays * 86_400_000,
+    ).toISOString();
+
+    this.db
+      .prepare(
+        `INSERT INTO sessions (id, user_id, workspace_id, token_hash, expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(id, userId, workspaceId, tokenHash, expiresAt, now.toISOString());
+
+    const session = this.db
+      .prepare(`SELECT * FROM sessions WHERE id = ?`)
+      .get(id) as unknown as SessionRecord;
+    return { token, session };
+  }
+
+  findActiveSessionByTokenHash(tokenHash: string):
+    | {
+        session: SessionRecord;
+        user: UserRecord;
+        workspace: WorkspaceRecord;
+      }
+    | undefined {
+    const session = this.db
+      .prepare(`SELECT * FROM sessions WHERE token_hash = ?`)
+      .get(tokenHash) as SessionRecord | undefined;
+    if (!session) return undefined;
+
+    if (session.expires_at <= new Date().toISOString()) {
+      this.db.prepare(`DELETE FROM sessions WHERE id = ?`).run(session.id);
+      return undefined;
+    }
+
+    const user = this.findUserById(session.user_id);
+    const workspace = this.db
+      .prepare(`SELECT * FROM workspaces WHERE id = ?`)
+      .get(session.workspace_id) as WorkspaceRecord | undefined;
+    if (!user || !workspace) return undefined;
+
+    return { session, user, workspace };
+  }
+
+  deleteSessionByTokenHash(tokenHash: string): void {
+    this.db.prepare(`DELETE FROM sessions WHERE token_hash = ?`).run(tokenHash);
+  }
+
+  // --- Billing, Subscriptions & Invoices ---
+
+  getOrCreateSubscription(workspaceId: string): SubscriptionRecord {
+    const existing = this.db
+      .prepare(`SELECT * FROM subscriptions WHERE workspace_id = ?`)
+      .get(workspaceId) as SubscriptionRecord | undefined;
+    if (existing) return existing;
+
+    const freePlan = TARIFF_PLANS.free;
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO subscriptions (
+          workspace_id, plan_id, billing_cycle, status,
+          sites_limit, portal_enabled, monitor_enabled, whitelabel_enabled,
+          current_period_end, updated_at
+        ) VALUES (?, ?, 'monthly', 'active', ?, ?, ?, ?, NULL, ?)`,
+      )
+      .run(
+        workspaceId,
+        freePlan.id,
+        freePlan.sitesLimit,
+        freePlan.portalEnabled ? 1 : 0,
+        freePlan.monitorEnabled ? 1 : 0,
+        freePlan.whitelabelEnabled ? 1 : 0,
+        now,
+      );
+
+    return this.db
+      .prepare(`SELECT * FROM subscriptions WHERE workspace_id = ?`)
+      .get(workspaceId) as unknown as SubscriptionRecord;
+  }
+
+  upsertSubscription(input: {
+    workspaceId: string;
+    planId: PlanId;
+    billingCycle: BillingCycle;
+    status?: "active" | "past_due" | "canceled";
+    currentPeriodEnd?: string | null;
+  }): SubscriptionRecord {
+    const plan = getTariffPlan(input.planId) ?? TARIFF_PLANS.free;
+    const now = new Date().toISOString();
+    const status = input.status ?? "active";
+
+    this.db
+      .prepare(
+        `INSERT INTO subscriptions (
+          workspace_id, plan_id, billing_cycle, status,
+          sites_limit, portal_enabled, monitor_enabled, whitelabel_enabled,
+          current_period_end, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(workspace_id) DO UPDATE SET
+          plan_id = excluded.plan_id,
+          billing_cycle = excluded.billing_cycle,
+          status = excluded.status,
+          sites_limit = excluded.sites_limit,
+          portal_enabled = excluded.portal_enabled,
+          monitor_enabled = excluded.monitor_enabled,
+          whitelabel_enabled = excluded.whitelabel_enabled,
+          current_period_end = excluded.current_period_end,
+          updated_at = excluded.updated_at`,
+      )
+      .run(
+        input.workspaceId,
+        plan.id,
+        input.billingCycle,
+        status,
+        plan.sitesLimit,
+        plan.portalEnabled ? 1 : 0,
+        plan.monitorEnabled ? 1 : 0,
+        plan.whitelabelEnabled ? 1 : 0,
+        input.currentPeriodEnd ?? null,
+        now,
+      );
+
+    return this.getOrCreateSubscription(input.workspaceId);
+  }
+
+  createInvoice(input: {
+    workspaceId: string;
+    planId: PlanId;
+    billingCycle: BillingCycle;
+    amountRub: number;
+    paymentMethod: "invoice_b2b" | "yookassa";
+    buyerName?: string;
+    buyerInn?: string;
+    buyerKpp?: string;
+    buyerAddress?: string;
+    buyerEmail?: string;
+  }): InvoiceRecord {
+    const id = `inv_${generateToken(10)}`;
+    const year = new Date().getUTCFullYear();
+    const suffix = generateNumericPin();
+    const invoiceNumber = `SH-${year}-${suffix}`;
+    const now = new Date().toISOString();
+
+    this.db
+      .prepare(
+        `INSERT INTO invoices (
+          id, invoice_number, workspace_id, plan_id, billing_cycle,
+          amount_rub, payment_method, status,
+          buyer_name, buyer_inn, buyer_kpp, buyer_address, buyer_email,
+          external_payment_id, payment_url, paid_at, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, '', '', NULL, ?)`,
+      )
+      .run(
+        id,
+        invoiceNumber,
+        input.workspaceId,
+        input.planId,
+        input.billingCycle,
+        input.amountRub,
+        input.paymentMethod,
+        input.buyerName ?? "",
+        input.buyerInn ?? "",
+        input.buyerKpp ?? "",
+        input.buyerAddress ?? "",
+        input.buyerEmail ?? "",
+        now,
+      );
+
+    return this.getInvoiceById(id)!;
+  }
+
+  getInvoiceById(invoiceId: string): InvoiceRecord | undefined {
+    return this.db
+      .prepare(`SELECT * FROM invoices WHERE id = ?`)
+      .get(invoiceId) as InvoiceRecord | undefined;
+  }
+
+  getInvoiceByExternalPaymentId(
+    externalPaymentId: string,
+  ): InvoiceRecord | undefined {
+    if (!externalPaymentId) return undefined;
+    return this.db
+      .prepare(`SELECT * FROM invoices WHERE external_payment_id = ?`)
+      .get(externalPaymentId) as InvoiceRecord | undefined;
+  }
+
+  updateInvoicePaymentMeta(
+    invoiceId: string,
+    externalPaymentId: string,
+    paymentUrl: string,
+  ): InvoiceRecord | undefined {
+    this.db
+      .prepare(
+        `UPDATE invoices SET external_payment_id = ?, payment_url = ? WHERE id = ?`,
+      )
+      .run(externalPaymentId, paymentUrl, invoiceId);
+    return this.getInvoiceById(invoiceId);
+  }
+
+  listInvoicesByWorkspace(workspaceId: string): InvoiceRecord[] {
+    return this.db
+      .prepare(
+        `SELECT * FROM invoices WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 50`,
+      )
+      .all(workspaceId) as unknown as InvoiceRecord[];
+  }
+
+  markInvoicePaid(
+    invoiceId: string,
+  ): { invoice: InvoiceRecord; subscription: SubscriptionRecord } | undefined {
+    const now = new Date();
+    const nowIso = now.toISOString();
+
+    this.db.exec("BEGIN IMMEDIATE;");
+    try {
+      const invoice = this.getInvoiceById(invoiceId);
+      if (!invoice) {
+        this.db.exec("COMMIT;");
+        return undefined;
+      }
+
+      if (invoice.status !== "paid") {
+        this.db
+          .prepare(
+            `UPDATE invoices SET status = 'paid', paid_at = ? WHERE id = ?`,
+          )
+          .run(nowIso, invoiceId);
+      }
+
+      const days = invoice.billing_cycle === "yearly" ? 365 : 30;
+      const periodEnd = new Date(
+        now.getTime() + days * 86_400_000,
+      ).toISOString();
+
+      const subscription = this.upsertSubscription({
+        workspaceId: invoice.workspace_id,
+        planId: invoice.plan_id,
+        billingCycle: invoice.billing_cycle,
+        status: "active",
+        currentPeriodEnd: periodEnd,
+      });
+
+      this.db.exec("COMMIT;");
+      return {
+        invoice: this.getInvoiceById(invoiceId)!,
+        subscription,
+      };
+    } catch (err) {
+      this.db.exec("ROLLBACK;");
+      throw err;
+    }
   }
 }

@@ -122,6 +122,73 @@ export function openDatabase(dbPath: string): DatabaseSync {
     );
 
     CREATE INDEX IF NOT EXISTS idx_portal_files_room ON portal_files(room_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      full_name TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      last_login_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS auth_codes (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL,
+      consumed_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_auth_codes_email ON auth_codes(email, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_hash);
+
+    CREATE TABLE IF NOT EXISTS subscriptions (
+      workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+      plan_id TEXT NOT NULL DEFAULT 'free',
+      billing_cycle TEXT NOT NULL DEFAULT 'monthly',
+      status TEXT NOT NULL DEFAULT 'active',
+      sites_limit INTEGER NOT NULL DEFAULT 1,
+      portal_enabled INTEGER NOT NULL DEFAULT 1,
+      monitor_enabled INTEGER NOT NULL DEFAULT 1,
+      whitelabel_enabled INTEGER NOT NULL DEFAULT 0,
+      current_period_end TEXT,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS invoices (
+      id TEXT PRIMARY KEY,
+      invoice_number TEXT NOT NULL UNIQUE,
+      workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      plan_id TEXT NOT NULL,
+      billing_cycle TEXT NOT NULL,
+      amount_rub INTEGER NOT NULL,
+      payment_method TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      buyer_name TEXT NOT NULL DEFAULT '',
+      buyer_inn TEXT NOT NULL DEFAULT '',
+      buyer_kpp TEXT NOT NULL DEFAULT '',
+      buyer_address TEXT NOT NULL DEFAULT '',
+      buyer_email TEXT NOT NULL DEFAULT '',
+      external_payment_id TEXT NOT NULL DEFAULT '',
+      payment_url TEXT NOT NULL DEFAULT '',
+      paid_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_invoices_workspace ON invoices(workspace_id, created_at DESC);
   `);
 
   // Safe idempotent migrations for existing SQLite databases
