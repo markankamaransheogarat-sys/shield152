@@ -43,7 +43,7 @@ const MARKETING_TERMS = /(рассыл|реклам|маркетинг|акци|
 const CONSENT_DOC_TERMS =
   /(согласи(?:е|я|ю|ем|и)\s+на\s+обработк|отдельн[а-яё]*\s+согласи|\/consent[-_a-z0-9]*)/i;
 const PRIVACY_LINK_TERMS =
-  /(политик[аиу]|конфиденциальност|обработк[аеи]\s+персональных|privacy)/i;
+  /(политик[аиу]\s+(?:конфиденциальности|обработки)|политика\s+пдн|конфиденциальност|обработк[аеи]\s+персональных|\/privacy|\/politika|\/policy)/i;
 
 /**
  * Analyzes rendered or static HTML for 152-FZ and 41-FZ compliance signals.
@@ -94,7 +94,13 @@ export function analyzeHtmlDom(
     const text = $(el).text().trim();
     const combined = `${text} ${href}`;
 
-    if (!hasPrivacyPolicyLink && PRIVACY_LINK_TERMS.test(combined)) {
+    if (
+      !hasPrivacyPolicyLink &&
+      href &&
+      !href.startsWith("#") &&
+      !href.startsWith("javascript:") &&
+      PRIVACY_LINK_TERMS.test(combined)
+    ) {
       hasPrivacyPolicyLink = true;
       try {
         privacyPolicyUrl = new URL(href, baseUrl).toString();
