@@ -9,11 +9,23 @@
   let lastScannedUrl = "";
   let activeRoomId = "";
 
-  // --- Tabs ---
+  const SECTION_TITLES = {
+    scanner: "Технический аудит веб-ресурса",
+    dashboard: "Управление сайтами и модуль защиты",
+    consents: "Реестр электронных согласий (152-ФЗ)",
+    documents: "Локальные нормативные акты и РКН",
+    portal: "Защищённый обмен документами (41-ФЗ)",
+  };
+
+  const SEVERITY_LABELS = {
+    critical: "Критично",
+    high: "Высокий риск",
+    medium: "Средний риск",
+    info: "Рекомендация",
+  };
+
   document.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      switchTab(btn.dataset.tab);
-    });
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
   function switchTab(tabName) {
@@ -23,6 +35,9 @@
     document
       .querySelectorAll(".panel")
       .forEach((p) => p.classList.toggle("active", p.id === `tab-${tabName}`));
+    const titleEl = document.getElementById("topbar-section-title");
+    if (titleEl && SECTION_TITLES[tabName])
+      titleEl.textContent = SECTION_TITLES[tabName];
     if (tabName === "dashboard") loadSites();
     if (tabName === "consents") loadConsents();
     if (tabName === "documents") loadDocuments();
@@ -34,13 +49,13 @@
     const res = await fetch("/api/v1/workspaces", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "Мой кабинет Щит-152" }),
+      body: JSON.stringify({ name: "Рабочий контур Щит-152" }),
     });
     const data = await res.json();
     apiKey = data.apiKey;
     localStorage.setItem(LS_KEY, apiKey);
     document.getElementById("workspace-badge").textContent =
-      "Рабочее пространство активно";
+      "Рабочий контур активен";
     return apiKey;
   }
 
@@ -72,7 +87,15 @@
     return Number(val || 0).toLocaleString("ru-RU") + " ₽";
   }
 
-  // --- TAB 1: SCANNER ---
+  function flashButtonText(btn, temporaryText) {
+    const original = btn.textContent;
+    btn.textContent = temporaryText;
+    setTimeout(() => {
+      btn.textContent = original;
+    }, 1600);
+  }
+
+  // --- TAB 1: AUDIT ---
   const scanForm = document.getElementById("scan-form");
   const scanUrlInput = document.getElementById("scan-url");
   const scanStatus = document.getElementById("scan-status");
@@ -81,8 +104,9 @@
   async function runScan(targetUrl) {
     scanUrlInput.value = targetUrl;
     lastScannedUrl = targetUrl;
+    scanStatus.style.display = "block";
     scanStatus.textContent =
-      "Выполняется глубокий анализ DOM, форм, cookie и сетевых запросов...";
+      "Выполняется анализ DOM-дерева, форм сбора ПДн, cookie и исходящих сетевых запросов...";
     scanResult.style.display = "none";
     document.getElementById("scan-submit").disabled = true;
 
@@ -94,11 +118,13 @@
       });
       const data = await res.json();
       if (!res.ok) {
-        scanStatus.textContent = `Ошибка: ${data.message || "не удалось проверить сайт"}`;
+        scanStatus.textContent = `Ошибка проверки: ${data.message || "не удалось загрузить ресурс"}`;
         return;
       }
       renderReport(data.report);
-      scanStatus.textContent = `Проверка завершена (${data.report.engine}). URL: ${data.report.url}`;
+      const engineLabel =
+        data.report.engine === "playwright" ? "Headless Chromium" : "HTTP/DOM";
+      scanStatus.textContent = `Проверка завершена (${engineLabel}). Проанализирован URL: ${data.report.url}`;
     } catch (err) {
       scanStatus.textContent = `Сетевая ошибка: ${err.message}`;
     } finally {
@@ -112,15 +138,15 @@
     scoreEl.textContent = `${report.score} / 100`;
     scoreEl.style.color =
       report.score >= 80
-        ? "var(--emerald)"
+        ? "var(--brand)"
         : report.score >= 50
-          ? "var(--amber)"
-          : "var(--red)";
+          ? "var(--warn)"
+          : "var(--danger)";
 
     document.getElementById("res-fines").textContent =
       report.fineMaxRub > 0
         ? `до ${formatRub(report.fineMaxRub)}`
-        : "0 ₽ (риски низкие)";
+        : "0 ₽ (нарушений нет)";
     document.getElementById("res-forms").textContent =
       `${report.summary.unprotectedForms} из ${report.summary.piiForms}`;
     document.getElementById("res-foreign").textContent =
@@ -129,26 +155,26 @@
     const box = document.getElementById("res-findings");
     if (!report.findings.length) {
       box.innerHTML =
-        '<div class="pill-ok">Критических нарушений не обнаружено</div>';
+        '<div class="pill-ok">Нарушений по проверяемым критериям не выявлено</div>';
       return;
     }
 
     box.innerHTML = report.findings
       .map(
         (f) => `
-      <div class="finding-item">
+      <div class="finding-item border-${escapeHtml(f.severity)}">
         <div class="finding-head">
           <div class="finding-title">${escapeHtml(f.title)}</div>
-          <div>
-            <span class="badge sev-${escapeHtml(f.severity)}">${escapeHtml(f.severity)}</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="badge sev-${escapeHtml(f.severity)}">${escapeHtml(SEVERITY_LABELS[f.severity] || f.severity)}</span>
             ${f.fineMaxRub > 0 ? `<span class="badge sev-critical">${formatRub(f.fineMinRub)} – ${formatRub(f.fineMaxRub)}</span>` : ""}
           </div>
         </div>
-        <div class="finding-meta">Норма: <strong>${escapeHtml(f.lawRef)}</strong> • Доказательство: ${escapeHtml(f.evidence)}</div>
-        <div>${escapeHtml(f.description)}</div>
+        <div class="finding-meta">Норма: <strong>${escapeHtml(f.lawRef)}</strong> · Артефакт: ${escapeHtml(f.evidence)}</div>
+        <div class="finding-desc">${escapeHtml(f.description)}</div>
         <div class="finding-fix">
-          <strong>Решение:</strong> ${escapeHtml(f.fixHint)}
-          ${f.autoFixableByShield ? ' <span class="pill-ok" style="margin-left:8px;">Закрывается скриптом shield.js</span>' : ""}
+          <strong>Рекомендация:</strong> ${escapeHtml(f.fixHint)}
+          ${f.autoFixableByShield ? ' <span class="pill-ok" style="margin-left:8px;">Автоисправление через shield.js</span>' : ""}
         </div>
       </div>`,
       )
@@ -163,6 +189,10 @@
   document.getElementById("scan-demo-vuln").addEventListener("click", () => {
     runScan(`${window.location.origin}/demo/vulnerable-clinic.html`);
   });
+
+  document
+    .getElementById("btn-print-report")
+    .addEventListener("click", () => window.print());
 
   document.getElementById("btn-fix-from-scan").addEventListener("click", () => {
     if (lastScannedUrl)
@@ -191,7 +221,7 @@
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.message || "Ошибка создания сайта");
+        alert(data.message || "Ошибка регистрации сайта");
         return;
       }
       activeSiteId = data.site.id;
@@ -204,16 +234,16 @@
     sitesCache = data.sites || [];
 
     const select = document.getElementById("active-site-select");
-    select.innerHTML = sitesCache
-      .map(
-        (s) =>
-          `<option value="${escapeHtml(s.id)}">${escapeHtml(s.domain)} (${s.company_name || "без названия"})</option>`,
-      )
-      .join("");
+    select.innerHTML = sitesCache.length
+      ? sitesCache
+          .map(
+            (s) =>
+              `<option value="${escapeHtml(s.id)}">${escapeHtml(s.domain)} (${escapeHtml(s.company_name || "без названия")})</option>`,
+          )
+          .join("")
+      : '<option value="">Ресурсы не добавлены</option>';
 
-    if (!activeSiteId && sitesCache.length > 0) {
-      activeSiteId = sitesCache[0].id;
-    }
+    if (!activeSiteId && sitesCache.length > 0) activeSiteId = sitesCache[0].id;
     if (activeSiteId) select.value = activeSiteId;
 
     renderActiveSiteDetails();
@@ -233,22 +263,28 @@
     const box = document.getElementById("active-site-details");
     if (!site) {
       box.innerHTML =
-        "Добавьте сайт слева, чтобы получить скрипт <code>shield.js</code>.";
+        "Добавьте ресурс в форме слева для получения кода встраивания.";
       return;
     }
     const protectedDemoLink = `${window.location.origin}/demo/protected-clinic.html?site_id=${encodeURIComponent(site.id)}`;
     box.innerHTML = `
-      <div style="margin-bottom:10px;">
-        <strong>Домен:</strong> ${escapeHtml(site.domain)} ·
-        <strong>Индекс:</strong> ${site.last_score !== null ? `${site.last_score}/100` : "не проверен"}
+      <div style="margin-bottom:10px;display:flex;gap:16px;flex-wrap:wrap;font-size:13px;">
+        <span><strong>Домен:</strong> ${escapeHtml(site.domain)}</span>
+        <span><strong>Индекс:</strong> ${site.last_score !== null ? `${site.last_score}/100` : "ожидает проверки"}</span>
       </div>
-      <div class="muted" style="margin-bottom:6px;">Вставьте эту строку перед <code>&lt;/head&gt;</code> на вашем сайте:</div>
+      <div class="muted" style="margin-bottom:6px;">Разместите строку перед закрывающим тегом <code>&lt;/head&gt;</code>:</div>
       <div class="code-box" id="embed-snippet">${escapeHtml(site.embedSnippet)}</div>
       <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('embed-snippet').textContent)">Скопировать скрипт</button>
-        <a class="btn" style="text-decoration:none;" href="${protectedDemoLink}" target="_blank">Протестировать на демо-сайте ↗</a>
+        <button class="btn btn-secondary btn-sm" id="btn-copy-snippet" type="button">Копировать код</button>
+        <a class="btn btn-primary btn-sm" href="${protectedDemoLink}" target="_blank">Открыть тестовый стенд с виджетом ↗</a>
       </div>
     `;
+    document
+      .getElementById("btn-copy-snippet")
+      .addEventListener("click", (ev) => {
+        navigator.clipboard.writeText(site.embedSnippet);
+        flashButtonText(ev.currentTarget, "Скопировано ✓");
+      });
   }
 
   async function loadAlerts() {
@@ -257,19 +293,20 @@
     const data = await res.json();
     const list = document.getElementById("alerts-list");
     if (!data.alerts?.length) {
-      list.innerHTML = '<span class="muted">Новых алертов пока нет.</span>';
+      list.innerHTML =
+        '<span class="muted">Инцидентов и регрессий не зафиксировано.</span>';
       return;
     }
     list.innerHTML = data.alerts
       .map(
         (a) => `
-      <div class="finding-item">
+      <div class="finding-item border-${escapeHtml(a.severity)}">
         <div class="finding-head">
           <strong>${escapeHtml(a.title)}</strong>
-          <span class="badge sev-${escapeHtml(a.severity)}">${escapeHtml(a.severity)}</span>
+          <span class="badge sev-${escapeHtml(a.severity)}">${escapeHtml(SEVERITY_LABELS[a.severity] || a.severity)}</span>
         </div>
         <div class="finding-meta">${escapeHtml(a.created_at)}</div>
-        <div>${escapeHtml(a.details)}</div>
+        <div class="finding-desc">${escapeHtml(a.details)}</div>
       </div>`,
       )
       .join("");
@@ -278,7 +315,7 @@
   document
     .getElementById("btn-run-monitor")
     .addEventListener("click", async () => {
-      if (!activeSiteId) return alert("Сначала выберите или создайте сайт");
+      if (!activeSiteId) return alert("Сначала добавьте или выберите сайт.");
       const btn = document.getElementById("btn-run-monitor");
       btn.disabled = true;
       btn.textContent = "Проверка...";
@@ -289,7 +326,7 @@
         await loadSites();
       } finally {
         btn.disabled = false;
-        btn.textContent = "Запустить проверку сейчас";
+        btn.textContent = "Запустить внеплановую проверку";
       }
     });
 
@@ -302,13 +339,13 @@
 
     const status = document.getElementById("ledger-status");
     status.textContent = data.verification?.valid
-      ? `Цепочка SHA-256 валидна (${data.verification.totalRecords} зап.)`
-      : "Ошибка целостности цепочки!";
+      ? `Цепочка SHA-256 подтверждена (${data.verification.totalRecords} зап.)`
+      : "Обнаружено нарушение целостности цепи!";
 
     const tbody = document.getElementById("consents-tbody");
     if (!data.consents?.length) {
       tbody.innerHTML =
-        '<tr><td colspan="6" class="muted">Согласий пока не зафиксировано. Откройте демо-сайт с подключённым скриптом и отправьте форму!</td></tr>';
+        '<tr><td colspan="6" class="muted">Записей пока нет. Отправьте форму на тестовом стенде с подключённым модулем shield.js.</td></tr>';
       return;
     }
 
@@ -317,10 +354,10 @@
         (c) => `
       <tr>
         <td>${escapeHtml(c.created_at.replace("T", " ").slice(0, 19))}</td>
-        <td><span class="badge sev-info">${escapeHtml(c.consent_type)}</span></td>
+        <td><span class="badge sev-info">${escapeHtml(c.consent_type.toUpperCase())}</span></td>
         <td>${escapeHtml(c.subject_hint || "—")}</td>
-        <td style="max-width:200px;word-break:break-all;">${escapeHtml(c.page_url)}</td>
-        <td><code>${escapeHtml(c.record_hash.slice(0, 16))}...</code></td>
+        <td style="max-width:220px;word-break:break-all;">${escapeHtml(c.page_url)}</td>
+        <td><code>${escapeHtml(c.record_hash.slice(0, 16))}…</code></td>
         <td><button class="chip-btn" type="button" data-proof-id="${escapeHtml(c.id)}">Справка PDF</button></td>
       </tr>`,
       )
@@ -361,17 +398,24 @@
     const doc = docsCache[kind];
     document.getElementById("doc-preview").textContent = doc
       ? doc.markdown
-      : "Документ не найден";
+      : "Документ не найден.";
   }
 
   document
     .getElementById("doc-kind-select")
     .addEventListener("change", renderSelectedDocument);
+  document.getElementById("btn-copy-doc").addEventListener("click", (ev) => {
+    const text = document.getElementById("doc-preview").textContent || "";
+    navigator.clipboard.writeText(text);
+    flashButtonText(ev.currentTarget, "Скопировано ✓");
+  });
   document.getElementById("btn-open-doc-html").addEventListener("click", () => {
     if (!activeSiteId) return;
     const kind = document.getElementById("doc-kind-select").value;
     if (kind === "rkn_draft")
-      return alert("Черновик РКН предназначен для переноса на pd.rkn.gov.ru");
+      return alert(
+        "Черновик предназначен для переноса данных в форму на pd.rkn.gov.ru.",
+      );
     window.open(`/docs/${activeSiteId}/${kind}`, "_blank");
   });
 
@@ -396,9 +440,9 @@
       const banner = document.getElementById("room-created-banner");
       banner.style.display = "block";
       banner.innerHTML = `
-      <strong>Комната создана!</strong> Отправьте клиенту ссылку и одноразовый PIN:<br/>
-      Ссылка: <a href="${escapeHtml(data.room.portalUrl)}" target="_blank" style="color:#6ee7b7;">${escapeHtml(data.room.portalUrl)}</a><br/>
-      PIN-код доступа: <strong style="font-size:1.1rem;">${escapeHtml(data.pin)}</strong>
+      <strong>Защищённая комната создана.</strong> Передайте клиенту ссылку и одноразовый PIN-код:<br/>
+      Ссылка: <a href="${escapeHtml(data.room.portalUrl)}" target="_blank">${escapeHtml(data.room.portalUrl)}</a><br/>
+      PIN-код доступа: <strong>${escapeHtml(data.pin)}</strong>
     `;
       await loadPortalRooms();
     });
@@ -408,7 +452,7 @@
     const data = await res.json();
     const list = document.getElementById("portal-rooms-list");
     if (!data.rooms?.length) {
-      list.innerHTML = "Комнат пока нет.";
+      list.innerHTML = "Активных комнат нет.";
       return;
     }
     list.innerHTML = data.rooms
@@ -416,12 +460,12 @@
         (r) => `
       <div class="finding-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <div>
-          <strong>${escapeHtml(r.title)}</strong> (${escapeHtml(r.clientName)})<br/>
-          <span class="muted">До ${escapeHtml(r.expiresAt.slice(0, 10))}</span>
+          <strong>${escapeHtml(r.title)}</strong> · ${escapeHtml(r.clientName)}<br/>
+          <span class="muted">Действует до ${escapeHtml(r.expiresAt.slice(0, 10))}</span>
         </div>
         <div style="display:flex;gap:8px;">
-          <a class="chip-btn" style="text-decoration:none;" href="${escapeHtml(r.portalUrl)}" target="_blank">Открыть как клиент ↗</a>
-          <button class="chip-btn" type="button" data-inspect-room="${escapeHtml(r.id)}">Управлять</button>
+          <a class="chip-btn" href="${escapeHtml(r.portalUrl)}" target="_blank">Открыть как клиент ↗</a>
+          <button class="chip-btn" type="button" data-inspect-room="${escapeHtml(r.id)}">Управление</button>
         </div>
       </div>`,
       )
@@ -438,28 +482,28 @@
     const data = await res.json();
     document.getElementById("room-inspector").style.display = "block";
     document.getElementById("inspector-title").textContent =
-      `${data.room.title} (${data.room.clientName})`;
+      `${data.room.title} — ${data.room.clientName}`;
 
     const msgBox = document.getElementById("inspector-messages");
     msgBox.textContent = data.messages.length
       ? data.messages
           .map(
             (m) =>
-              `[${m.sender_role === "operator" ? "Менеджер" : "Клиент"} ${m.sender_name}]: ${m.body}`,
+              `[${m.sender_role === "operator" ? "Представитель" : "Клиент"} ${m.sender_name}]: ${m.body}`,
           )
           .join("\n\n")
       : "Сообщений пока нет.";
 
     const filesBox = document.getElementById("inspector-files");
     if (!data.files.length) {
-      filesBox.innerHTML = '<span class="muted">Файлов нет</span>';
+      filesBox.innerHTML = '<span class="muted">Файлов нет.</span>';
     } else {
       filesBox.innerHTML = data.files
         .map(
           (f) => `
         <div style="margin-bottom:8px;">
           <button class="chip-btn" type="button" data-dl-file="${escapeHtml(f.id)}" data-dl-name="${escapeHtml(f.original_name)}">
-            Скачать: ${escapeHtml(f.original_name)} (${Math.round(f.size_bytes / 1024)} КБ)
+            Скачать: ${escapeHtml(f.original_name)} (${Math.max(1, Math.round(f.size_bytes / 1024))} КБ)
           </button>
         </div>`,
         )
