@@ -1,6 +1,7 @@
 import { sha256 } from "../security/crypto.js";
 import type { DomAnalysisResult } from "./dom-analyzer.js";
 import type { ForeignSignature } from "./foreign-signatures.js";
+import type { PolicyAuditResult } from "./policy-auditor.js";
 
 export type FindingSeverity = "critical" | "high" | "medium" | "info";
 
@@ -25,9 +26,11 @@ export interface ScanTelemetry {
   serverHeader: string;
   foreignHostHint: string | null;
   engine: "playwright" | "http-fallback";
+  pagesScanned: string[];
   cookiesBeforeConsent: Array<{ name: string; domain: string }>;
   foreignRequests: Array<{ hostname: string; signature: ForeignSignature }>;
   dom: DomAnalysisResult;
+  policyAudit: PolicyAuditResult | null;
   hasEsiaDomainReminder: boolean;
 }
 
@@ -49,6 +52,7 @@ export interface ComplianceReport {
   fineMaxRub: number;
   fingerprintHash: string;
   summary: {
+    pagesScanned: string[];
     totalForms: number;
     piiForms: number;
     unprotectedForms: number;
@@ -60,20 +64,21 @@ export interface ComplianceReport {
     detectedInns: string[];
     detectedOgrns: string[];
     mxHosts: string[];
+    policyWordCount: number | null;
   };
   findings: ComplianceFinding[];
   passedChecks: PassedCheck[];
 }
 
 /**
- * Evaluates collected telemetry against 152-FZ, 41-FZ, and 149-FZ rules
- * and computes risk score + КоАП РФ fine exposure.
+ * Evaluates collected multi-page telemetry & policy text audit against
+ * 152-FZ, 41-FZ, and 149-FZ rules and computes risk score + КоАП РФ fine exposure.
  */
 export function buildComplianceReport(
   telemetry: ScanTelemetry,
 ): ComplianceReport {
   const findings: ComplianceFinding[] = [];
-  const { dom } = telemetry;
+  const { dom, policyAudit } = telemetry;
 
   // 1. Forms without consent checkboxes or with prechecked / bundled consent (152-FZ Art. 9 from 01.09.2025)
   const piiForms = dom.forms.filter((f) => f.collectsPii);
@@ -96,6 +101,7 @@ export function buildComplianceReport(
       description:
         "На страницах обнаружены формы сбора ПДн (телефон, email, имя) без обязательного чекбокса согласия на обработку персональных данных.",
       evidence: noCheckboxForms
+        .slice(0, 5)
         .map(
           (f) =>
             `Форма #${f.index + 1}: поля [${f.piiFields.slice(0, 4).join(", ")}]`,
@@ -160,7 +166,7 @@ export function buildComplianceReport(
     });
   }
 
-  // 2. Privacy policy & operator details
+  // 2. Privacy policy presence & content audit (Art. 18.1 152-FZ)
   if (!dom.hasPrivacyPolicyLink) {
     findings.push({
       code: "MISSING_PRIVACY_POLICY",
@@ -176,17 +182,124 @@ export function buildComplianceReport(
         "Опубликуйте Политику через мастер документов Shield152 и добавьте ссылку в футер.",
       autoFixableByShield: true,
     });
+  } else if (policyAudit) {
+    if (policyAudit.hasTemplatePlaceholders) {
+      findings.push({
+        code: "POLICY_TEMPLATE_PLACEHOLDER",
+        severity: "high",
+        lawRef: "ст. 18.1 152-ФЗ",
+        title: "В тексте Политики ПДн остались шаблонные заглушки",
+        description:
+          "Страница Политики содержит незаполненные фрагменты из чужого шаблона («Ромашка», example.com, [укажите...]).",
+        evidence: `Найдено: ${policyAudit.placeholderMatches.join(", ")} (${policyAudit.policyUrl})`,
+        fineMinRub: 30_000,
+        fineMaxRub: 60_000,
+        fixHint:
+          "Перегенерируйте Политику в кабинете Щит-152 с реальными реквизитами.",
+        autoFixableByShield: false,
+      });
+    }
+    if (!policyAudit.hasOperatorInn) {
+      findings.push({
+        code: "POLICY_MISSING_REQUISITES",
+        severity: "medium",
+        lawRef: "ст. 18.1 152-ФЗ",
+        title: "В тексте Политики ПДн не указан ИНН оператора",
+        description:
+          "На странице Политики отсутствуют ИНН/реквизиты организации, идентифицирующие оператора персональных данных.",
+        evidence: `Проверена страница: ${policyAudit.policyUrl} (${policyAudit.wordCount} слов)`,
+        fineMinRub: 15_000,
+        fineMaxRub: 30_000,
+        fixHint:
+          "Добавьте наименование ООО/ИП, ИНН и ОГРН в преамбулу Политики ПДн.",
+        autoFixableByShield: false,
+      });
+    } else if (!policyAudit.innMatchesSite) {
+      findings.push({
+        code: "POLICY_INN_MISMATCH",
+        severity: "high",
+        lawRef: "ст. 18.1 152-ФЗ",
+        title: "ИНН в Политике ПДн не совпадает с ИНН в футере сайта",
+        description:
+          "На сайте и на странице Политики указаны разные ИНН (частая ошибка при копировании чужого шаблона).",
+        evidence: `Сайт: ${dom.detectedInns.join(", ")} | Политика: ${policyAudit.policyInns.join(", ")}`,
+        fineMinRub: 30_000,
+        fineMaxRub: 60_000,
+        fixHint: "Сверьте реквизиты оператора на сайте и в Политике ПДн.",
+        autoFixableByShield: false,
+      });
+    }
+    if (!policyAudit.hasWithdrawalEmailOrProcedure) {
+      findings.push({
+        code: "POLICY_NO_WITHDRAWAL_CHANNEL",
+        severity: "medium",
+        lawRef: "ст. 18.1, ст. 21 152-ФЗ",
+        title: "В Политике ПДн не описан порядок и email для отзыва согласия",
+        description:
+          "В тексте Политики не обнаружен явный порядок отзыва согласия с контактным email оператора.",
+        evidence: policyAudit.policyUrl,
+        fineMinRub: 15_000,
+        fineMaxRub: 30_000,
+        fixHint:
+          "Добавьте раздел «Порядок отзыва согласия» и актуальный email для обращений.",
+        autoFixableByShield: false,
+      });
+    }
+    if (!policyAudit.hasLocalizationClause) {
+      findings.push({
+        code: "POLICY_MISSING_LOCALIZATION_CLAUSE",
+        severity: "medium",
+        lawRef: "ч. 5 ст. 18, ст. 18.1 152-ФЗ",
+        title: "В Политике ПДн нет пункта о локализации баз данных в РФ",
+        description:
+          "Рекомендуется явно зафиксировать, что сбор и хранение ПДн граждан РФ осуществляются с использованием баз данных на территории Российской Федерации.",
+        evidence: policyAudit.policyUrl,
+        fineMinRub: 0,
+        fineMaxRub: 30_000,
+        fixHint:
+          "Включите формулировку о базах данных на территории РФ (имеется в шаблоне Щит-152).",
+        autoFixableByShield: false,
+      });
+    }
+    if (
+      (telemetry.foreignRequests.length > 0 || telemetry.foreignHostHint) &&
+      policyAudit.claimsNoCrossBorder
+    ) {
+      findings.push({
+        code: "POLICY_CROSSBORDER_INCONSISTENCY",
+        severity: "high",
+        lawRef: "ст. 12, ст. 18.1 152-ФЗ",
+        title:
+          "Противоречие в Политике: заявлено «без трансграничной передачи», но сайт шлёт запросы за рубеж",
+        description:
+          "В Политике указано, что трансграничная передача не ведётся, однако техническая проверка выявила зарубежные сервисы.",
+        evidence: `Зарубежные домены: ${
+          telemetry.foreignRequests
+            .map((r) => r.hostname)
+            .slice(0, 4)
+            .join(", ") || telemetry.foreignHostHint
+        }`,
+        fineMinRub: 50_000,
+        fineMaxRub: 150_000,
+        fixHint:
+          "Отключите зарубежные скрипты/шрифты либо подайте уведомление о трансграничной передаче в РКН.",
+        autoFixableByShield: false,
+      });
+    }
   }
 
-  if (dom.detectedInns.length === 0) {
+  const allInns = Array.from(
+    new Set([...dom.detectedInns, ...(policyAudit?.policyInns ?? [])]),
+  );
+  if (allInns.length === 0) {
     findings.push({
       code: "MISSING_OPERATOR_REQUISITES",
       severity: "medium",
       lawRef: "ст. 18.1 152-ФЗ, Закон о защите прав потребителей",
-      title: "В футере сайта не найдены реквизиты оператора (ИНН / ОГРН)",
+      title: "На страницах сайта не найдены реквизиты оператора (ИНН / ОГРН)",
       description:
         "Не указан ИНН/ОГРН юридического лица или ИП — это усложняет идентификацию оператора ПДн при проверке и в реестре РКН.",
-      evidence: "ИНН/ОГРН на главной странице не обнаружены",
+      evidence: `Проверено страниц: ${telemetry.pagesScanned.length}`,
       fineMinRub: 10_000,
       fineMaxRub: 30_000,
       fixHint:
@@ -211,7 +324,7 @@ export function buildComplianceReport(
     }
 
     for (const { sig, hosts } of grouped.values()) {
-      if (sig.category === "oauth") continue; // handled in dedicated 149-FZ rule below
+      if (sig.category === "oauth") continue;
       const isCritical = sig.severity === "critical";
       findings.push({
         code: `FOREIGN_${sig.id.toUpperCase()}`,
@@ -353,7 +466,7 @@ export function buildComplianceReport(
     });
   }
 
-  // 6. 41-FZ Foreign Messengers (distinguish support/bots/WhatsApp from public Telegram channels)
+  // 6. 41-FZ Foreign Messengers
   if (dom.foreignMessengerLinks.length > 0) {
     const directLinks = dom.foreignMessengerLinks.filter(
       (m) => m.isDirectSupportOrBot,
@@ -422,7 +535,7 @@ export function buildComplianceReport(
     });
   }
 
-  // Compute Score (start from 100, deduct bounded penalties)
+  // Compute Score
   const penalties: Record<FindingSeverity, number> = {
     critical: 24,
     high: 14,
@@ -434,8 +547,6 @@ export function buildComplianceReport(
     deduction += penalties[f.severity];
   }
   const score = Math.max(5, Math.min(100, 100 - deduction));
-
-  // Estimate non-compounded realistic fine exposure (taking worst per legal regime + additive unique regimes)
   const fineMinRub = findings.reduce((acc, f) => acc + f.fineMinRub, 0);
   const fineMaxRub = findings.reduce((acc, f) => acc + f.fineMaxRub, 0);
 
@@ -464,6 +575,7 @@ export function buildComplianceReport(
     }),
   );
 
+  // Build positive Passed Checks
   const passedChecks: PassedCheck[] = [];
 
   if (
@@ -479,14 +591,15 @@ export function buildComplianceReport(
       title: "Формы сбора ПДн содержат корректные раздельные чекбоксы",
       detail: dom.hasShieldWidget
         ? "Активен модуль защиты форм Щит-152"
-        : `Проверено форм сбора ПДн: ${piiForms.length}`,
+        : `Проверено форм сбора ПДн: ${piiForms.length} (на ${telemetry.pagesScanned.length} стр.)`,
     });
   } else if (piiForms.length === 0) {
     passedChecks.push({
       code: "NO_UNPROTECTED_FORMS",
       lawRef: "ст. 9 152-ФЗ",
-      title: "Незащищённые формы ввода ПДн на странице не обнаружены",
-      detail: `Всего форм на странице: ${dom.forms.length}`,
+      title:
+        "Незащищённые формы ввода ПДн на проверенных страницах не обнаружены",
+      detail: `Проверено страниц: ${telemetry.pagesScanned.length}, форм: ${dom.forms.length}`,
     });
   }
 
@@ -499,12 +612,29 @@ export function buildComplianceReport(
     });
   }
 
-  if (dom.detectedInns.length > 0) {
+  if (
+    policyAudit &&
+    !policyAudit.hasTemplatePlaceholders &&
+    policyAudit.hasOperatorInn &&
+    policyAudit.innMatchesSite &&
+    policyAudit.hasWithdrawalEmailOrProcedure &&
+    policyAudit.hasLocalizationClause
+  ) {
+    passedChecks.push({
+      code: "POLICY_CONTENT_OK",
+      lawRef: "ст. 18.1, ч. 5 ст. 18 152-ФЗ",
+      title:
+        "Текст Политики ПДн содержит ИНН, порядок отзыва и локализацию в РФ",
+      detail: `Аудит ${policyAudit.policyUrl} (${policyAudit.wordCount} слов)`,
+    });
+  }
+
+  if (allInns.length > 0) {
     passedChecks.push({
       code: "OPERATOR_REQUISITES_OK",
       lawRef: "ст. 18.1 152-ФЗ",
-      title: "Реквизиты оператора ПДн указаны на странице",
-      detail: `ИНН: ${dom.detectedInns.join(", ")}`,
+      title: "Реквизиты оператора ПДн обнаружены на сайте",
+      detail: `ИНН: ${allInns.join(", ")}`,
     });
   }
 
@@ -572,6 +702,7 @@ export function buildComplianceReport(
     fineMaxRub,
     fingerprintHash,
     summary: {
+      pagesScanned: telemetry.pagesScanned,
       totalForms: dom.forms.length,
       piiForms: piiForms.length,
       unprotectedForms,
@@ -580,9 +711,10 @@ export function buildComplianceReport(
       foreignOauthCount: dom.foreignOauthButtons.length + oauthRequests.length,
       cookiesBeforeConsent: analyticsOrNonEssentialCookies.length,
       hasShieldWidget: dom.hasShieldWidget,
-      detectedInns: dom.detectedInns,
-      detectedOgrns: dom.detectedOgrns,
+      detectedInns: allInns,
+      detectedOgrns: Array.from(new Set(dom.detectedOgrns)),
       mxHosts: telemetry.mxHosts,
+      policyWordCount: policyAudit ? policyAudit.wordCount : null,
     },
     findings,
     passedChecks,

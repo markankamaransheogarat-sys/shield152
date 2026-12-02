@@ -220,11 +220,21 @@
                     </div>
                     <div class="field">
                       <label>ИНН (10 или 12 цифр)</label>
-                      <input
-                        id="site-inn"
-                        type="text"
-                        placeholder="7701234567"
-                      />
+                      <div style="display: flex; gap: 6px">
+                        <input
+                          id="site-inn"
+                          type="text"
+                          placeholder="7707083893"
+                        />
+                        <button
+                          type="button"
+                          id="btn-lookup-inn"
+                          class="btn btn-secondary btn-sm"
+                          style="white-space: nowrap"
+                        >
+                          Проверить
+                        </button>
+                      </div>
                     </div>
                     <div class="field">
                       <label>ОГРН / ОГРНИП</label>
@@ -251,6 +261,11 @@
                       />
                     </div>
                   </div>
+                  <div
+                    id="inn-lookup-note"
+                    class="muted"
+                    style="margin-top: 10px; display: none"
+                  ></div>
                   <div style="margin-top: 14px">
                     <button class="btn btn-primary" type="submit">
                       Подключить ресурс
@@ -575,6 +590,11 @@
                       />
                     </div>
                   </div>
+                  <div
+                    id="inn-lookup-note"
+                    class="muted"
+                    style="margin-top: 10px; display: none"
+                  ></div>
                   <div style="margin-top: 14px">
                     <button class="btn btn-primary" type="submit">
                       Создать комнату

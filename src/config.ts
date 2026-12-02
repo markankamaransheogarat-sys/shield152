@@ -12,6 +12,7 @@ export interface AppConfig {
   enablePlaywright: boolean;
   allowLocalScanTargets: boolean;
   monitorIntervalMs: number;
+  dadataApiKey: string;
 }
 
 /**
@@ -55,5 +56,6 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     monitorIntervalMs:
       overrides.monitorIntervalMs ??
       Number(process.env.MONITOR_INTERVAL_MS ?? 3_600_000),
+    dadataApiKey: overrides.dadataApiKey ?? process.env.DADATA_API_KEY ?? "",
   };
 }

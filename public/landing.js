@@ -80,18 +80,30 @@
       (f) => f.severity !== "info",
     ).length;
     const passCount = (report.passedChecks || []).length;
+    const pagesCount = report.summary.pagesScanned?.length || 1;
     document.getElementById("res-counts-note").textContent =
-      `Нарушений: ${issueCount} · Пройдено: ${passCount}`;
+      `Страниц: ${pagesCount} · Нарушений: ${issueCount} · Пройдено: ${passCount}`;
 
     document.getElementById("res-forms").textContent =
       `${report.summary.unprotectedForms} из ${report.summary.piiForms} без защиты`;
 
     document.getElementById("res-foreign").textContent =
       `${report.summary.foreignDependencies} внешн. / ${report.summary.foreignMessengers} месс.`;
-    document.getElementById("res-mx-note").textContent = report.summary.mxHosts
-      ?.length
-      ? `Почта MX: ${report.summary.mxHosts.slice(0, 2).join(", ")}`
-      : "MX-записи не обнаружены";
+    const scannedList = (report.summary.pagesScanned || [])
+      .map((u) => {
+        try {
+          return new URL(u).pathname || "/";
+        } catch {
+          return u;
+        }
+      })
+      .slice(0, 5)
+      .join(", ");
+    document.getElementById("res-mx-note").textContent =
+      `Обход: ${scannedList}` +
+      (report.summary.mxHosts?.length
+        ? ` · MX: ${report.summary.mxHosts[0]}`
+        : "");
   }
 
   function renderMatrix() {

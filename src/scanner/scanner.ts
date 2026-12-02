@@ -4,13 +4,18 @@ import os from "node:os";
 import { chromium } from "playwright-core";
 import type { AppConfig } from "../config.js";
 import { isPrivateOrReservedIp, validateScanTarget } from "../security/ssrf.js";
-import { analyzeHtmlDom } from "./dom-analyzer.js";
+import { selectPriorityInternalUrls } from "./crawler.js";
+import { analyzeHtmlDom, type DomAnalysisResult } from "./dom-analyzer.js";
 import {
   FOREIGN_HOSTING_HEADER_HINTS,
   FOREIGN_SCRIPT_SIGNATURES,
   matchForeignHostname,
   type ForeignSignature,
 } from "./foreign-signatures.js";
+import {
+  auditPrivacyPolicyHtml,
+  type PolicyAuditResult,
+} from "./policy-auditor.js";
 import {
   buildComplianceReport,
   type ComplianceReport,
@@ -20,11 +25,44 @@ import {
 export interface ScanOptions {
   allowLocal?: boolean;
   timeoutMs?: number;
+  maxExtraPages?: number;
+}
+
+function mergeDomResults(results: DomAnalysisResult[]): DomAnalysisResult {
+  const first = results[0]!;
+  let formCounter = 0;
+  const forms = results.flatMap((r) =>
+    r.forms.map((f) => ({ ...f, index: formCounter++ })),
+  );
+
+  const privacyUrl =
+    results.find((r) => r.privacyPolicyUrl)?.privacyPolicyUrl ?? null;
+
+  return {
+    title: first.title,
+    hasShieldWidget: results.some((r) => r.hasShieldWidget),
+    forms,
+    hasPrivacyPolicyLink: results.some((r) => r.hasPrivacyPolicyLink),
+    privacyPolicyUrl: privacyUrl,
+    hasSeparateConsentPageLink: results.some(
+      (r) => r.hasSeparateConsentPageLink,
+    ),
+    hasCookieBannerMarkup: results.some((r) => r.hasCookieBannerMarkup),
+    hasCookieRejectOption: results.some((r) => r.hasCookieRejectOption),
+    hasGoogleRecaptchaUrl: results.some((r) => r.hasGoogleRecaptchaUrl),
+    detectedInns: Array.from(new Set(results.flatMap((r) => r.detectedInns))),
+    detectedOgrns: Array.from(new Set(results.flatMap((r) => r.detectedOgrns))),
+    foreignMessengerLinks: results.flatMap((r) => r.foreignMessengerLinks),
+    foreignOauthButtons: results.flatMap((r) => r.foreignOauthButtons),
+    staticResourceHostnames: Array.from(
+      new Set(results.flatMap((r) => r.staticResourceHostnames)),
+    ),
+  };
 }
 
 /**
- * Performs a real compliance scan on a target URL using DNS checks,
- * Playwright Chromium network/cookie/DOM inspection (with HTTP fallback).
+ * Performs a multi-page compliance scan + Privacy Policy content audit
+ * using Playwright Chromium (with HTTP/Cheerio fallback).
  */
 export async function scanWebsite(
   rawUrl: string,
@@ -33,6 +71,7 @@ export async function scanWebsite(
 ): Promise<ComplianceReport> {
   const allowLocal = options.allowLocal ?? config.allowLocalScanTargets;
   const timeoutMs = options.timeoutMs ?? 15_000;
+  const maxExtraPages = options.maxExtraPages ?? 4;
 
   const selfOrigins = [
     `http://localhost:${config.port}`,
@@ -63,13 +102,15 @@ export async function scanWebsite(
     }
   }
 
-  let html = "";
   let serverHeader = "";
   let cookiesBeforeConsent: Array<{ name: string; domain: string }> = [];
   const foreignRequestMap = new Map<
     string,
     { hostname: string; signature: ForeignSignature }
   >();
+  const domResults: DomAnalysisResult[] = [];
+  const htmlByUrl = new Map<string, string>();
+  const pagesScanned: string[] = [];
   let engine: "playwright" | "http-fallback" = "http-fallback";
 
   const canUsePlaywright =
@@ -104,7 +145,6 @@ export async function scanWebsite(
               return route.abort();
             }
             const reqHost = parsed.hostname.toLowerCase();
-            // Block private IPs inside browser requests unless scanning allowed local target on same host
             if (
               !allowLocal &&
               reqHost !== target.hostname &&
@@ -155,62 +195,119 @@ export async function scanWebsite(
             .join(" ");
         }
 
-        await page.waitForTimeout(800);
-        html = await page.content();
+        await page.waitForTimeout(700);
+        const primaryHtml = await page.content();
+        htmlByUrl.set(target.normalizedUrl, primaryHtml);
+        pagesScanned.push(target.normalizedUrl);
+        domResults.push(analyzeHtmlDom(primaryHtml, target.normalizedUrl));
+
         const rawCookies = await context.cookies();
         cookiesBeforeConsent = rawCookies.map((c) => ({
           name: c.name,
           domain: c.domain,
         }));
+
+        // Multi-page crawl of high-priority internal pages
+        const extraUrls = selectPriorityInternalUrls(
+          primaryHtml,
+          target.normalizedUrl,
+          maxExtraPages,
+        );
+        for (const extraUrl of extraUrls) {
+          try {
+            await page.goto(extraUrl, {
+              waitUntil: "domcontentloaded",
+              timeout: 6_000,
+            });
+            await page.waitForTimeout(250);
+            const subHtml = await page.content();
+            htmlByUrl.set(extraUrl, subHtml);
+            pagesScanned.push(extraUrl);
+            domResults.push(analyzeHtmlDom(subHtml, extraUrl));
+          } catch {
+            // Skip unreachable subpage cleanly
+          }
+        }
+
         engine = "playwright";
       } finally {
         await browser.close();
       }
     } catch {
-      // Fallback to HTTP fetch below if Playwright fails on target
       engine = "http-fallback";
+      domResults.length = 0;
+      pagesScanned.length = 0;
+      htmlByUrl.clear();
     }
   }
 
   if (engine === "http-fallback") {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const response = await fetch(target.normalizedUrl, {
-        signal: controller.signal,
-        headers: {
-          "User-Agent": "Shield152-ComplianceScanner/1.0",
-          Accept: "text/html,application/xhtml+xml",
-        },
-        redirect: "follow",
-      });
-      serverHeader = [
-        response.headers.get("server"),
-        response.headers.get("via"),
-        response.headers.get("cf-ray") ? "cloudflare" : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
+    const fetchPage = async (urlToFetch: string, isPrimary: boolean) => {
+      const controller = new AbortController();
+      const timer = setTimeout(
+        () => controller.abort(),
+        isPrimary ? timeoutMs : 6_000,
+      );
+      try {
+        const response = await fetch(urlToFetch, {
+          signal: controller.signal,
+          headers: {
+            "User-Agent": "Shield152-ComplianceScanner/1.0",
+            Accept: "text/html,application/xhtml+xml",
+          },
+          redirect: "follow",
+        });
+        if (isPrimary) {
+          serverHeader = [
+            response.headers.get("server"),
+            response.headers.get("via"),
+            response.headers.get("cf-ray") ? "cloudflare" : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
 
-      const setCookie = response.headers.get("set-cookie");
-      if (setCookie) {
-        const cookieName = setCookie.split("=")[0]?.trim();
-        if (cookieName) {
-          cookiesBeforeConsent.push({
-            name: cookieName,
-            domain: target.hostname,
-          });
+          const setCookie = response.headers.get("set-cookie");
+          if (setCookie) {
+            const cookieName = setCookie.split("=")[0]?.trim();
+            if (cookieName) {
+              cookiesBeforeConsent.push({
+                name: cookieName,
+                domain: target.hostname,
+              });
+            }
+          }
         }
+        return await response.text();
+      } finally {
+        clearTimeout(timer);
       }
-      html = await response.text();
-    } finally {
-      clearTimeout(timer);
+    };
+
+    const primaryHtml = await fetchPage(target.normalizedUrl, true);
+    htmlByUrl.set(target.normalizedUrl, primaryHtml);
+    pagesScanned.push(target.normalizedUrl);
+    domResults.push(analyzeHtmlDom(primaryHtml, target.normalizedUrl));
+
+    const extraUrls = selectPriorityInternalUrls(
+      primaryHtml,
+      target.normalizedUrl,
+      maxExtraPages,
+    );
+    for (const extraUrl of extraUrls) {
+      try {
+        const subHtml = await fetchPage(extraUrl, false);
+        htmlByUrl.set(extraUrl, subHtml);
+        pagesScanned.push(extraUrl);
+        domResults.push(analyzeHtmlDom(subHtml, extraUrl));
+      } catch {
+        // Ignore individual subpage fetch failure
+      }
     }
   }
 
-  const dom = analyzeHtmlDom(html, target.normalizedUrl);
+  const dom = mergeDomResults(domResults);
 
-  // Also check static resource hostnames from HTML (in case requests didn't fire or fallback mode ran)
+  // Check static resource hostnames across all crawled pages
   for (const resHost of dom.staticResourceHostnames) {
     const sig = matchForeignHostname(resHost);
     if (sig && !foreignRequestMap.has(resHost)) {
@@ -232,6 +329,48 @@ export async function scanWebsite(
     }
   }
 
+  // Audit Privacy Policy page text if discovered (reuse already crawled HTML or fetch same-origin policy URL)
+  let policyAudit: PolicyAuditResult | null = null;
+  if (
+    dom.privacyPolicyUrl &&
+    !dom.privacyPolicyUrl.startsWith("http://#") &&
+    !dom.privacyPolicyUrl.endsWith("#")
+  ) {
+    try {
+      const policyParsed = new URL(dom.privacyPolicyUrl);
+      if (
+        policyParsed.hostname.toLowerCase() === target.hostname.toLowerCase()
+      ) {
+        let policyHtml = htmlByUrl.get(dom.privacyPolicyUrl);
+        if (!policyHtml) {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 5_000);
+          try {
+            const pRes = await fetch(dom.privacyPolicyUrl, {
+              signal: ctrl.signal,
+              headers: { "User-Agent": "Shield152-ComplianceScanner/1.0" },
+            });
+            if (pRes.ok) {
+              policyHtml = await pRes.text();
+              pagesScanned.push(dom.privacyPolicyUrl);
+            }
+          } finally {
+            clearTimeout(t);
+          }
+        }
+        if (policyHtml) {
+          policyAudit = auditPrivacyPolicyHtml(
+            policyHtml,
+            dom.privacyPolicyUrl,
+            dom.detectedInns,
+          );
+        }
+      }
+    } catch {
+      policyAudit = null;
+    }
+  }
+
   const hintMatch = FOREIGN_HOSTING_HEADER_HINTS.find((h) =>
     h.pattern.test(serverHeader),
   );
@@ -244,9 +383,11 @@ export async function scanWebsite(
     serverHeader,
     foreignHostHint: hintMatch?.provider ?? null,
     engine,
+    pagesScanned: Array.from(new Set(pagesScanned)),
     cookiesBeforeConsent,
     foreignRequests: Array.from(foreignRequestMap.values()),
     dom,
+    policyAudit,
     hasEsiaDomainReminder: /\.(ru|su|xn--p1ai)$/i.test(target.hostname),
   };
 

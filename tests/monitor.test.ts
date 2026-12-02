@@ -11,8 +11,15 @@ import { runSiteCheck } from "../src/monitor/monitor.js";
 
 test("24/7 monitor detects regression when marketer removes consent checkbox", async () => {
   let serveVulnerable = false;
-  const server = http.createServer((_req, res) => {
+  const server = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    if (!serveVulnerable && req.url === "/privacy") {
+      res.end(`<!doctype html><html><body>
+        <h1>Политика ПДн</h1>
+        <p>Оператор ИНН 7701234567. Базы данных на территории Российской Федерации. Отзыв согласия: privacy@clinic.ru.</p>
+      </body></html>`);
+      return;
+    }
     if (!serveVulnerable) {
       res.end(`<!doctype html><html><body>
         <form data-shield152-protected="true">

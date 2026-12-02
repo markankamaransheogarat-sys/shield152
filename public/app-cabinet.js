@@ -241,6 +241,44 @@
     });
 
   document
+    .getElementById("btn-lookup-inn")
+    .addEventListener("click", async () => {
+      const inn = document.getElementById("site-inn").value.trim();
+      const noteEl = document.getElementById("inn-lookup-note");
+      if (!inn) {
+        noteEl.style.display = "block";
+        noteEl.textContent = "Введите ИНН (10 или 12 цифр) для проверки.";
+        return;
+      }
+      const btn = document.getElementById("btn-lookup-inn");
+      btn.disabled = true;
+      btn.textContent = "Проверка...";
+      try {
+        const res = await authFetch(
+          `/api/v1/lookup/inn/${encodeURIComponent(inn)}`,
+        );
+        const data = await res.json();
+        noteEl.style.display = "block";
+        if (!res.ok) {
+          noteEl.style.color = "var(--danger)";
+          noteEl.textContent = data.message || "Некорректный ИНН";
+          return;
+        }
+        const l = data.lookup;
+        noteEl.style.color = "var(--ink-secondary)";
+        if (l.companyName)
+          document.getElementById("site-company").value = l.companyName;
+        if (l.ogrn) document.getElementById("site-ogrn").value = l.ogrn;
+        if (l.rknRegNumber)
+          document.getElementById("site-rkn").value = l.rknRegNumber;
+        noteEl.innerHTML = `${esc(l.note)} <a href="${esc(l.rknLookupUrl)}" target="_blank">Реестр РКН ↗</a>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Проверить";
+      }
+    });
+
+  document
     .getElementById("create-site-form")
     .addEventListener("submit", async (e) => {
       e.preventDefault();

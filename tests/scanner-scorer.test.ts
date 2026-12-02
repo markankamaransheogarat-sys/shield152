@@ -40,6 +40,7 @@ test("buildComplianceReport computes high risk for vulnerable site and low risk 
     serverHeader: "cloudflare",
     foreignHostHint: "Cloudflare (США)",
     engine: "playwright",
+    pagesScanned: ["https://bad.ru"],
     cookiesBeforeConsent: [{ name: "_ga", domain: "bad.ru" }],
     foreignRequests: [
       {
@@ -48,6 +49,7 @@ test("buildComplianceReport computes high risk for vulnerable site and low risk 
       },
     ],
     dom: vulnDom,
+    policyAudit: null,
     hasEsiaDomainReminder: true,
   });
 
@@ -70,9 +72,11 @@ test("buildComplianceReport computes high risk for vulnerable site and low risk 
     serverHeader: "nginx",
     foreignHostHint: null,
     engine: "http-fallback",
+    pagesScanned: ["https://media.ru"],
     cookiesBeforeConsent: [],
     foreignRequests: [],
     dom: channelDom,
+    policyAudit: null,
     hasEsiaDomainReminder: false,
   });
   assert.equal(channelReport.score, 100);

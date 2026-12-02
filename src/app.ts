@@ -9,6 +9,7 @@ import { ShieldRepository } from "./db/repositories.js";
 import { MAX_PORTAL_FILE_BYTES } from "./portal/vault.js";
 import { registerConsentRoutes } from "./routes/consents.routes.js";
 import { registerDocsRoutes } from "./routes/docs.routes.js";
+import { registerLookupRoutes } from "./routes/lookup.routes.js";
 import { registerPortalRoutes } from "./routes/portal.routes.js";
 import { registerScanRoutes } from "./routes/scan.routes.js";
 import { registerSiteRoutes } from "./routes/sites.routes.js";
@@ -69,6 +70,7 @@ export async function buildApp(config: AppConfig): Promise<AppContext> {
   registerWidgetRoutes(app, repo, config);
   registerConsentRoutes(app, repo);
   registerDocsRoutes(app, repo);
+  registerLookupRoutes(app, repo, config);
   registerPortalRoutes(app, repo, config);
 
   const close = async () => {
