@@ -31,6 +31,13 @@ export interface ScanTelemetry {
   hasEsiaDomainReminder: boolean;
 }
 
+export interface PassedCheck {
+  code: string;
+  lawRef: string;
+  title: string;
+  detail: string;
+}
+
 export interface ComplianceReport {
   url: string;
   hostname: string;
@@ -55,6 +62,7 @@ export interface ComplianceReport {
     mxHosts: string[];
   };
   findings: ComplianceFinding[];
+  passedChecks: PassedCheck[];
 }
 
 /**
@@ -456,6 +464,103 @@ export function buildComplianceReport(
     }),
   );
 
+  const passedChecks: PassedCheck[] = [];
+
+  if (
+    dom.hasShieldWidget ||
+    (piiForms.length > 0 &&
+      noCheckboxForms.length === 0 &&
+      precheckedForms.length === 0 &&
+      bundledForms.length === 0)
+  ) {
+    passedChecks.push({
+      code: "FORMS_CONSENT_OK",
+      lawRef: "ст. 9 152-ФЗ (ред. 01.09.2025)",
+      title: "Формы сбора ПДн содержат корректные раздельные чекбоксы",
+      detail: dom.hasShieldWidget
+        ? "Активен модуль защиты форм Щит-152"
+        : `Проверено форм сбора ПДн: ${piiForms.length}`,
+    });
+  } else if (piiForms.length === 0) {
+    passedChecks.push({
+      code: "NO_UNPROTECTED_FORMS",
+      lawRef: "ст. 9 152-ФЗ",
+      title: "Незащищённые формы ввода ПДн на странице не обнаружены",
+      detail: `Всего форм на странице: ${dom.forms.length}`,
+    });
+  }
+
+  if (dom.hasPrivacyPolicyLink) {
+    passedChecks.push({
+      code: "PRIVACY_POLICY_OK",
+      lawRef: "ч. 2 ст. 18.1 152-ФЗ",
+      title: "Ссылка на Политику обработки персональных данных присутствует",
+      detail: dom.privacyPolicyUrl || "Обнаружена в структуре страницы",
+    });
+  }
+
+  if (dom.detectedInns.length > 0) {
+    passedChecks.push({
+      code: "OPERATOR_REQUISITES_OK",
+      lawRef: "ст. 18.1 152-ФЗ",
+      title: "Реквизиты оператора ПДн указаны на странице",
+      detail: `ИНН: ${dom.detectedInns.join(", ")}`,
+    });
+  }
+
+  if (dom.foreignOauthButtons.length === 0 && oauthRequests.length === 0) {
+    passedChecks.push({
+      code: "OAUTH_149FZ_OK",
+      lawRef: "149-ФЗ, ст. 13.55 КоАП РФ",
+      title:
+        "Запрещённая авторизация через Google / Apple / Facebook не выявлена",
+      detail: "Иностранные OAuth-провайдеры отсутствуют",
+    });
+  }
+
+  if (!dom.foreignMessengerLinks.some((m) => m.isDirectSupportOrBot)) {
+    passedChecks.push({
+      code: "MESSENGERS_41FZ_OK",
+      lawRef: "41-ФЗ, ст. 13.11.2 КоАП РФ",
+      title:
+        "Каналы поддержки/приёма документов через запрещённые мессенджеры не найдены",
+      detail: "Боты поддержки и ссылки WhatsApp/Viber отсутствуют",
+    });
+  }
+
+  if (
+    telemetry.foreignRequests.length === 0 &&
+    !telemetry.foreignHostHint &&
+    foreignMx.length === 0
+  ) {
+    passedChecks.push({
+      code: "LOCALIZATION_OK",
+      lawRef: "ч. 5 ст. 18 152-ФЗ",
+      title: "Зарубежные трекеры, шрифты, CDN и MX-серверы не обнаружены",
+      detail:
+        telemetry.mxHosts.length > 0
+          ? `MX: ${telemetry.mxHosts.join(", ")}`
+          : "Сетевых утечек за пределы РФ не выявлено",
+    });
+  }
+
+  if (
+    dom.hasShieldWidget ||
+    (dom.hasCookieBannerMarkup &&
+      dom.hasCookieRejectOption &&
+      analyticsOrNonEssentialCookies.length === 0)
+  ) {
+    passedChecks.push({
+      code: "COOKIE_CONSENT_OK",
+      lawRef: "ст. 9, ст. 18.1 152-ФЗ",
+      title:
+        "Уведомление о cookie и блокировка до согласия настроены корректно",
+      detail: dom.hasShieldWidget
+        ? "Управляется баннером Щит-152"
+        : "Обнаружен баннер с отказом от необязательных cookie",
+    });
+  }
+
   return {
     url: telemetry.url,
     hostname: telemetry.hostname,
@@ -480,5 +585,6 @@ export function buildComplianceReport(
       mxHosts: telemetry.mxHosts,
     },
     findings,
+    passedChecks,
   };
 }

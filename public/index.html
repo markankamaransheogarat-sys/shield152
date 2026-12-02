@@ -4,19 +4,19 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>
-      Щит-152 — Платформа автоматизации комплаенса 152-ФЗ, 41-ФЗ и 149-ФЗ
+      Щит-152 — Аудит и автоматизация комплаенса сайтов (152-ФЗ, 41-ФЗ, 149-ФЗ)
     </title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <div class="app-shell">
-      <aside class="sidebar">
-        <div class="brand">
-          <div class="brand-mark">
+    <header class="site-header">
+      <div class="container site-header-inner">
+        <a href="/" class="brand-link">
+          <span class="brand-mark">
             <svg
               viewBox="0 0 24 24"
-              width="18"
-              height="18"
+              width="16"
+              height="16"
               fill="none"
               stroke="currentColor"
               stroke-width="2.2"
@@ -26,537 +26,402 @@
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               <path d="m9 12 2 2 4-4" />
             </svg>
-          </div>
-          <div>
-            <div class="brand-title">Щит-152</div>
-            <div class="brand-sub">Комплаенс-автопилот РФ</div>
-          </div>
-        </div>
+          </span>
+          <span class="brand-name">Щит-152</span>
+          <span class="brand-tag">Комплаенс-платформа РФ</span>
+        </a>
 
-        <div class="nav-section-label">Модули системы</div>
-        <nav class="nav-tabs">
-          <button class="tab-btn active" data-tab="scanner">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-            <span>Аудит ресурса</span>
-          </button>
-          <button class="tab-btn" data-tab="dashboard">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <rect width="18" height="18" x="3" y="3" rx="2" />
-              <path d="m10 8-3 4 3 4" />
-              <path d="m14 8 3 4-3 4" />
-            </svg>
-            <span>Сайты и виджет защиты</span>
-          </button>
-          <button class="tab-btn" data-tab="consents">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-            </svg>
-            <span>Реестр согласий</span>
-          </button>
-          <button class="tab-btn" data-tab="documents">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path
-                d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
-              />
-              <path d="M14 2v6h6" />
-              <path d="M16 13H8" />
-              <path d="M16 17H8" />
-            </svg>
-            <span>Локальные акты и РКН</span>
-          </button>
-          <button class="tab-btn" data-tab="portal">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
-            <span>Портал обмена (41-ФЗ)</span>
-          </button>
+        <nav class="header-nav">
+          <a href="#laws">Что проверяется</a>
+          <a href="#workflow">Как работает</a>
+          <a href="#pricing">Тарифы</a>
         </nav>
 
-        <div class="sidebar-footer">
-          <div><span class="status-dot"></span>Контур локализации: РФ</div>
-          <div style="margin-top: 4px; font-size: 11px; color: #64748b">
-            152-ФЗ · 41-ФЗ · 149-ФЗ · КоАП РФ
-          </div>
+        <div class="header-actions">
+          <a href="/app" class="btn btn-secondary btn-sm">Личный кабинет</a>
+          <a href="/app" class="btn btn-primary btn-sm">Подключить сайт</a>
         </div>
-      </aside>
+      </div>
+    </header>
 
-      <div class="main-area">
-        <header class="topbar">
-          <div class="topbar-title" id="topbar-section-title">
-            Технический аудит веб-ресурса
-          </div>
-          <div class="topbar-meta">
-            <span class="norm-chip">Редакция 152-ФЗ от 01.09.2025</span>
-            <span class="norm-chip" id="workspace-badge"
-              >Локальная рабочая сессия</span
+    <section class="landing-hero">
+      <div class="container">
+        <div class="hero-eyebrow">
+          Редакция 152-ФЗ от 01.09.2025 · 41-ФЗ · 149-ФЗ (ст. 13.55 КоАП)
+        </div>
+        <h1>Технический аудит и защита сайтов от штрафов Роскомнадзора</h1>
+        <p class="lead">
+          Проверьте домен на ошибки в формах сбора ПДн, зарубежные шрифты и
+          трекеры, cookie до согласия, запрещённый OAuth и каналы связи за 15
+          секунд — без регистрации.
+        </p>
+
+        <div class="audit-form-box">
+          <form id="scan-form" class="scan-bar" style="margin-top: 0">
+            <input
+              id="scan-url"
+              type="text"
+              placeholder="Введите домен или URL, например: example.ru"
+              required
+            />
+            <button id="scan-submit" class="btn btn-primary" type="submit">
+              Проверить сайт
+            </button>
+          </form>
+          <div class="demo-links">
+            <span>Контрольные примеры:</span>
+            <button type="button" class="chip-btn" id="scan-demo-vuln">
+              Проверить демо-сайт с нарушениями
+            </button>
+            <a
+              href="/demo/vulnerable-clinic.html"
+              target="_blank"
+              class="chip-btn"
+              >Стенд до защиты ↗</a
+            >
+            <a
+              href="/demo/protected-clinic.html"
+              target="_blank"
+              class="chip-btn"
+              >Стенд с модулем защиты ↗</a
             >
           </div>
-        </header>
-
-        <main class="content">
-          <!-- TAB 1: AUDIT -->
-          <section id="tab-scanner" class="panel active">
-            <div class="card">
-              <h1>
-                Технический аудит веб-ресурса на соответствие требованиям РКН
-              </h1>
-              <p class="subtitle">
-                Автоматическая проверка DOM-структуры, форм сбора ПДн,
-                раздельных согласий (ст. 9 152-ФЗ), установки cookie и сторонних
-                скриптов до согласия, зарубежных провайдеров OAuth (ст. 13.55
-                КоАП РФ) и каналов 41-ФЗ.
-              </p>
-              <form id="scan-form" class="scan-bar">
-                <input
-                  id="scan-url"
-                  type="text"
-                  placeholder="Укажите домен или полный URL, например: https://company.ru"
-                  required
-                />
-                <button id="scan-submit" class="btn btn-primary" type="submit">
-                  Выполнить проверку
-                </button>
-              </form>
-              <div class="demo-links">
-                <span>Контрольные стенды:</span>
-                <button type="button" class="chip-btn" id="scan-demo-vuln">
-                  Проверить стенд с нарушениями
-                </button>
-                <a
-                  href="/demo/vulnerable-clinic.html"
-                  target="_blank"
-                  class="chip-btn"
-                  >Стенд до защиты ↗</a
-                >
-                <a
-                  href="/demo/protected-clinic.html"
-                  target="_blank"
-                  class="chip-btn"
-                  >Стенд с модулем shield.js ↗</a
-                >
-              </div>
-            </div>
-
-            <div
-              id="scan-status"
-              class="status-banner"
-              style="display: none"
-            ></div>
-
-            <div id="scan-result" style="display: none">
-              <div class="kpi-grid">
-                <div class="kpi-card">
-                  <div class="metric-label">Индекс соответствия</div>
-                  <div class="metric-value" id="res-score">—</div>
-                </div>
-                <div class="kpi-card">
-                  <div class="metric-label">Оценка рисков КоАП РФ</div>
-                  <div
-                    class="metric-value"
-                    id="res-fines"
-                    style="color: var(--danger)"
-                  >
-                    —
-                  </div>
-                </div>
-                <div class="kpi-card">
-                  <div class="metric-label">Незащищённых форм ПДн</div>
-                  <div class="metric-value" id="res-forms">—</div>
-                </div>
-                <div class="kpi-card">
-                  <div class="metric-label">
-                    Внешних скриптов / каналов 41-ФЗ
-                  </div>
-                  <div class="metric-value" id="res-foreign">—</div>
-                </div>
-              </div>
-
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <h2>Протокол выявленных несоответствий</h2>
-                    <div class="muted">
-                      Сопоставление технических артефактов с нормами 152-ФЗ,
-                      41-ФЗ, 149-ФЗ и КоАП РФ
-                    </div>
-                  </div>
-                  <div style="display: flex; gap: 8px; flex-wrap: wrap">
-                    <button
-                      id="btn-print-report"
-                      class="btn btn-secondary btn-sm"
-                      type="button"
-                    >
-                      Печать / PDF
-                    </button>
-                    <button
-                      id="btn-fix-from-scan"
-                      class="btn btn-primary btn-sm"
-                      type="button"
-                    >
-                      Подключить сайт к защите
-                    </button>
-                  </div>
-                </div>
-                <div id="res-findings"></div>
-              </div>
-            </div>
-          </section>
-
-          <!-- TAB 2: SITES & SHIELD.JS -->
-          <section id="tab-dashboard" class="panel">
-            <div class="grid-2">
-              <div class="card">
-                <h2>Регистрация ресурса и реквизитов оператора</h2>
-                <p class="subtitle" style="margin-bottom: 14px">
-                  Данные используются для генерации локальных актов, заголовков
-                  справок РКН и настройки скрипта защиты.
-                </p>
-                <form id="create-site-form">
-                  <div class="form-grid">
-                    <div class="field">
-                      <label>URL сайта *</label>
-                      <input
-                        id="site-url"
-                        type="text"
-                        placeholder="https://clinic.ru"
-                        required
-                      />
-                    </div>
-                    <div class="field">
-                      <label>Наименование организации / ИП</label>
-                      <input
-                        id="site-company"
-                        type="text"
-                        placeholder="ООО «МедЦентр»"
-                      />
-                    </div>
-                    <div class="field">
-                      <label>ИНН (10 или 12 цифр)</label>
-                      <input
-                        id="site-inn"
-                        type="text"
-                        placeholder="7701234567"
-                      />
-                    </div>
-                    <div class="field">
-                      <label>ОГРН / ОГРНИП</label>
-                      <input
-                        id="site-ogrn"
-                        type="text"
-                        placeholder="1177746000000"
-                      />
-                    </div>
-                    <div class="field">
-                      <label>Email ответственного за ПДн</label>
-                      <input
-                        id="site-email"
-                        type="email"
-                        placeholder="privacy@clinic.ru"
-                      />
-                    </div>
-                    <div class="field">
-                      <label>Рег. № в реестре операторов РКН</label>
-                      <input
-                        id="site-rkn"
-                        type="text"
-                        placeholder="77-25-012345"
-                      />
-                    </div>
-                  </div>
-                  <div style="margin-top: 16px">
-                    <button class="btn btn-primary" type="submit">
-                      Добавить ресурс и сформировать скрипт
-                    </button>
-                  </div>
-                </form>
-              </div>
-
-              <div class="card">
-                <h2>Подключение модуля <code>shield.js</code></h2>
-                <div class="field" style="margin-bottom: 14px">
-                  <label>Активный веб-ресурс</label>
-                  <select id="active-site-select"></select>
-                </div>
-                <div id="active-site-details" class="muted">
-                  Добавьте ресурс в форме слева для получения кода встраивания.
-                </div>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <h2>Мониторинг изменений контура 24/7</h2>
-                  <div class="muted">
-                    Фиксация новых форм без чекбоксов и сторонних скриптов при
-                    обновлении сайта
-                  </div>
-                </div>
-                <button
-                  id="btn-run-monitor"
-                  class="btn btn-secondary btn-sm"
-                  type="button"
-                >
-                  Запустить внеплановую проверку
-                </button>
-              </div>
-              <div id="alerts-list" class="muted">
-                Инцидентов не зафиксировано.
-              </div>
-            </div>
-          </section>
-
-          <!-- TAB 3: IMMUTABLE CONSENT LEDGER -->
-          <section id="tab-consents" class="panel">
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <h2>Реестр электронных согласий субъектов ПДн</h2>
-                  <div class="muted">
-                    Каждая запись связана с предыдущей криптографической цепью
-                    SHA-256 (доказательство для РКН и суда)
-                  </div>
-                </div>
-                <div
-                  style="
-                    display: flex;
-                    gap: 10px;
-                    align-items: center;
-                    flex-wrap: wrap;
-                  "
-                >
-                  <span id="ledger-status" class="pill-ok"
-                    >Ожидание выбора ресурса</span
-                  >
-                  <button
-                    id="btn-refresh-consents"
-                    class="btn btn-secondary btn-sm"
-                    type="button"
-                  >
-                    Обновить реестр
-                  </button>
-                </div>
-              </div>
-              <div style="overflow-x: auto">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Дата и время (UTC)</th>
-                      <th>Категория</th>
-                      <th>Субъект (маск.)</th>
-                      <th>URL страницы</th>
-                      <th>Хэш записи</th>
-                      <th>Документ</th>
-                    </tr>
-                  </thead>
-                  <tbody id="consents-tbody">
-                    <tr>
-                      <td colspan="6" class="muted">Записей пока нет.</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-
-          <!-- TAB 4: LEGAL DOCUMENTS & RKN DRAFT -->
-          <section id="tab-documents" class="panel">
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <h2>Пакет локальных актов и черновик уведомления РКН</h2>
-                  <div class="muted">
-                    Автоматическая генерация на основе реквизитов организации и
-                    результатов технического аудита
-                  </div>
-                </div>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap">
-                  <select id="doc-kind-select">
-                    <option value="consent">
-                      Согласие на обработку ПДн (отд. документ, ред. 01.09.2025)
-                    </option>
-                    <option value="marketing">
-                      Согласие на рекламные рассылки (38-ФЗ)
-                    </option>
-                    <option value="privacy">
-                      Политика в отношении обработки ПДн (ст. 18.1)
-                    </option>
-                    <option value="cookies">
-                      Политика использования файлов Cookie
-                    </option>
-                    <option value="rkn_draft">
-                      Черновик уведомления для портала pd.rkn.gov.ru
-                    </option>
-                  </select>
-                  <button
-                    id="btn-copy-doc"
-                    class="btn btn-secondary btn-sm"
-                    type="button"
-                  >
-                    Копировать текст
-                  </button>
-                  <button
-                    id="btn-open-doc-html"
-                    class="btn btn-primary btn-sm"
-                    type="button"
-                  >
-                    Открыть HTML-страницу ↗
-                  </button>
-                </div>
-              </div>
-              <div id="doc-preview" class="doc-preview">
-                Добавьте или выберите сайт во вкладке «Сайты и виджет защиты».
-              </div>
-            </div>
-          </section>
-
-          <!-- TAB 5: 41-FZ PROTECTED CLIENT PORTAL -->
-          <section id="tab-portal" class="panel">
-            <div class="grid-2">
-              <div class="card">
-                <h2>Защищённая комната обмена документами (41-ФЗ)</h2>
-                <p class="subtitle" style="margin-bottom: 14px">
-                  Канал для передачи сканов паспортов, договоров, медицинских
-                  заключений и платёжных сведений в российском контуре вместо
-                  иностранных мессенджеров.
-                </p>
-                <form id="create-room-form">
-                  <div class="form-grid">
-                    <div class="field">
-                      <label>Назначение / номер дела *</label>
-                      <input
-                        id="room-title"
-                        type="text"
-                        placeholder="Договор №412 — передача документов"
-                        required
-                      />
-                    </div>
-                    <div class="field">
-                      <label>ФИО / наименование клиента *</label>
-                      <input
-                        id="room-client"
-                        type="text"
-                        placeholder="Иван Петров"
-                        required
-                      />
-                    </div>
-                    <div class="field">
-                      <label>Срок хранения (дней)</label>
-                      <input
-                        id="room-ttl"
-                        type="number"
-                        value="14"
-                        min="1"
-                        max="90"
-                      />
-                    </div>
-                  </div>
-                  <div style="margin-top: 16px">
-                    <button class="btn btn-primary" type="submit">
-                      Сформировать защищённую комнату
-                    </button>
-                  </div>
-                </form>
-                <div
-                  id="room-created-banner"
-                  style="display: none; margin-top: 14px"
-                  class="finding-fix"
-                ></div>
-              </div>
-
-              <div class="card">
-                <h2>Активные комнаты обмена</h2>
-                <div id="portal-rooms-list" class="muted">
-                  Активных комнат нет.
-                </div>
-              </div>
-            </div>
-
-            <div id="room-inspector" class="card" style="display: none">
-              <div class="card-header">
-                <h3 id="inspector-title" style="margin: 0">Комната</h3>
-                <button
-                  id="btn-delete-room"
-                  class="btn btn-danger btn-sm"
-                  type="button"
-                >
-                  Удалить комнату и очистить файлы
-                </button>
-              </div>
-              <div class="grid-2">
-                <div>
-                  <h3>Журнал сообщений</h3>
-                  <div
-                    id="inspector-messages"
-                    class="doc-preview"
-                    style="max-height: 240px"
-                  ></div>
-                  <form
-                    id="operator-msg-form"
-                    class="scan-bar"
-                    style="margin-top: 10px"
-                  >
-                    <input
-                      id="operator-msg-body"
-                      type="text"
-                      placeholder="Сообщение клиенту..."
-                      required
-                    />
-                    <button class="btn btn-primary" type="submit">
-                      Отправить
-                    </button>
-                  </form>
-                </div>
-                <div>
-                  <h3>Переданные файлы</h3>
-                  <div id="inspector-files" class="muted">Файлов нет.</div>
-                </div>
-              </div>
-            </div>
-          </section>
-        </main>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <script src="/app.js"></script>
+    <main class="container section">
+      <div id="scan-status" class="status-banner" style="display: none"></div>
+
+      <!-- AUDIT RESULT MATRIX -->
+      <div id="scan-result" style="display: none; margin-bottom: 36px">
+        <div class="passport-grid">
+          <div class="passport-verdict">
+            <div>
+              <div class="pm-label">Индекс соответствия</div>
+              <div class="score-big" id="res-score" style="margin-top: 6px">
+                —
+              </div>
+              <div
+                class="muted"
+                id="res-url-label"
+                style="margin-top: 6px; word-break: break-all"
+              ></div>
+            </div>
+            <div
+              style="margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap"
+              class="no-print"
+            >
+              <button
+                id="btn-fix-from-scan"
+                class="btn btn-primary btn-sm"
+                type="button"
+              >
+                Перейти к исправлению
+              </button>
+              <button
+                id="btn-print-report"
+                class="btn btn-secondary btn-sm"
+                type="button"
+              >
+                Печать акта / PDF
+              </button>
+            </div>
+          </div>
+
+          <div class="passport-metrics">
+            <div class="pm-cell">
+              <div class="pm-label">Оценка рисков КоАП РФ</div>
+              <div class="pm-val" id="res-fines" style="color: var(--danger)">
+                —
+              </div>
+              <div class="pm-note" id="res-counts-note">—</div>
+            </div>
+            <div class="pm-cell">
+              <div class="pm-label">Формы сбора ПДн</div>
+              <div class="pm-val" id="res-forms">—</div>
+              <div class="pm-note">Проверка чекбоксов и отд. документа</div>
+            </div>
+            <div class="pm-cell">
+              <div class="pm-label">Сетевой контур</div>
+              <div class="pm-val" id="res-foreign">—</div>
+              <div class="pm-note" id="res-mx-note">MX и внешние запросы</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 18px 20px">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              gap: 12px;
+              flex-wrap: wrap;
+              margin-bottom: 12px;
+            "
+          >
+            <div>
+              <h2 style="margin: 0; font-size: 16px">Матрица проверок сайта</h2>
+              <div class="muted">
+                Нажмите на любую строку, чтобы раскрыть доказательство и
+                инструкцию по устранению
+              </div>
+            </div>
+          </div>
+
+          <div class="filter-bar" id="matrix-filters">
+            <button type="button" class="filter-pill active" data-filter="all">
+              Все контрольные точки
+            </button>
+            <button type="button" class="filter-pill" data-filter="issues">
+              Требуют исправления
+            </button>
+            <button type="button" class="filter-pill" data-filter="passed">
+              Пройдено ✓
+            </button>
+            <button type="button" class="filter-pill" data-filter="152">
+              152-ФЗ
+            </button>
+            <button type="button" class="filter-pill" data-filter="41">
+              41-ФЗ
+            </button>
+            <button type="button" class="filter-pill" data-filter="149">
+              149-ФЗ
+            </button>
+          </div>
+
+          <div style="overflow-x: auto">
+            <table class="matrix-table">
+              <thead>
+                <tr>
+                  <th style="width: 120px">Статус</th>
+                  <th>Контрольная точка</th>
+                  <th style="width: 210px">Норма закона</th>
+                  <th style="width: 165px">Риск КоАП</th>
+                </tr>
+              </thead>
+              <tbody id="matrix-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- LAWS COVERAGE -->
+      <section id="laws" style="margin-bottom: 40px">
+        <h2 class="section-title">
+          Какие требования проверяет и закрывает платформа
+        </h2>
+        <p class="section-sub">
+          Анализ выполняется на уровне реального браузера (DOM + сетевые вызовы)
+          и DNS-записей домена.
+        </p>
+        <div class="grid-4">
+          <div class="law-card">
+            <span class="badge sev-critical">152-ФЗ · с 01.09.2025</span>
+            <h3 style="margin: 10px 0 6px; font-size: 15px">
+              Раздельные согласия и формы
+            </h3>
+            <p class="muted" style="margin: 0">
+              Поиск форм без чекбоксов, предустановленных галочек и смешанного
+              согласия («оферта + ПДн + рассылка» в одном пункте).
+            </p>
+          </div>
+          <div class="law-card">
+            <span class="badge sev-high">152-ФЗ · ч. 5 ст. 18</span>
+            <h3 style="margin: 10px 0 6px; font-size: 15px">
+              Локализация и Cookie
+            </h3>
+            <p class="muted" style="margin: 0">
+              Выявление Google Fonts, Analytics, reCAPTCHA, зарубежных
+              CDN/форм/MX-почты и установки cookie до выбора пользователя.
+            </p>
+          </div>
+          <div class="law-card">
+            <span class="badge sev-critical">149-ФЗ · ст. 13.55 КоАП</span>
+            <h3 style="margin: 10px 0 6px; font-size: 15px">
+              Запрет зарубежного OAuth
+            </h3>
+            <p class="muted" style="margin: 0">
+              Фиксация кнопок входа через Google, Apple ID и Facebook, требующих
+              замены на телефон, ЕСИА, Яндекс ID или VK ID.
+            </p>
+          </div>
+          <div class="law-card">
+            <span class="badge sev-info">41-ФЗ · ст. 13.11.2 КоАП</span>
+            <h3 style="margin: 10px 0 6px; font-size: 15px">
+              Каналы связи с клиентами
+            </h3>
+            <p class="muted" style="margin: 0">
+              Разделение публичных Telegram-каналов и приёма ПДн/документов
+              через боты и WhatsApp с переводом в защищённый портал РФ.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- WORKFLOW -->
+      <section id="workflow" style="margin-bottom: 40px">
+        <h2 class="section-title">Внедрение в 3 этапа</h2>
+        <p class="section-sub">
+          Закрывает технические требования и формирует доказательную базу в
+          российском контуре.
+        </p>
+        <div class="grid-3">
+          <div class="card" style="margin-bottom: 0">
+            <div class="mono muted">ШАГ 01</div>
+            <h3 style="margin: 6px 0">Аудит и реквизиты</h3>
+            <p class="muted" style="margin: 0">
+              Укажите URL и реквизиты оператора (ИНН/ОГРН). Платформа сформирует
+              перечень технических нарушений и пакет актов 152-ФЗ.
+            </p>
+          </div>
+          <div class="card" style="margin-bottom: 0">
+            <div class="mono muted">ШАГ 02</div>
+            <h3 style="margin: 6px 0">Подключение 1 строкой кода</h3>
+            <p class="muted" style="margin: 0">
+              Встраиваемый модуль автоматически добавляет раздельные чекбоксы,
+              Cookie-баннер с отказом и пишет журнал согласий с цепочкой
+              SHA-256.
+            </p>
+          </div>
+          <div class="card" style="margin-bottom: 0">
+            <div class="mono muted">ШАГ 03</div>
+            <h3 style="margin: 6px 0">Контроль 24/7 и портал 41-ФЗ</h3>
+            <p class="muted" style="margin: 0">
+              Мониторинг отслеживает изменения после правок маркетологов, а
+              клиентские сканы и договоры передаются через PIN-комнаты в РФ.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRICING -->
+      <section id="pricing">
+        <h2 class="section-title">Тарифы и форматы подключения</h2>
+        <p class="section-sub">
+          Оплата по счёту для ООО/ИП с закрывающими документами или банковской
+          картой.
+        </p>
+        <div class="grid-4">
+          <div class="price-card">
+            <div style="font-weight: 600">Экспресс-аудит</div>
+            <div class="price-num">0 ₽</div>
+            <div class="muted">Базовая проверка</div>
+            <ul class="check-list">
+              <li>Анализ главной страницы</li>
+              <li>Матрица нарушений 152/41/149-ФЗ</li>
+              <li>Оценка рисков КоАП РФ</li>
+            </ul>
+            <a
+              href="#scan-url"
+              class="btn btn-secondary btn-sm"
+              style="width: 100%; margin-top: 16px"
+              >Проверить сайт</a
+            >
+          </div>
+
+          <div class="price-card featured">
+            <div
+              style="
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+              "
+            >
+              <span style="font-weight: 600">Старт</span>
+              <span class="badge sev-pass">Для ИП и МСП</span>
+            </div>
+            <div class="price-num">
+              2 490 ₽<span
+                class="muted"
+                style="font-size: 13px; font-weight: 400"
+              >
+                / мес</span
+              >
+            </div>
+            <div class="muted">19 900 ₽ при оплате за год</div>
+            <ul class="check-list">
+              <li>1 домен под защитой</li>
+              <li>Модуль согласий и Cookie-баннер</li>
+              <li>Журнал согласий (SHA-256)</li>
+              <li>Пакет документов и черновик РКН</li>
+            </ul>
+            <a
+              href="/app"
+              class="btn btn-primary btn-sm"
+              style="width: 100%; margin-top: 16px"
+              >Подключить в кабинете</a
+            >
+          </div>
+
+          <div class="price-card">
+            <div style="font-weight: 600">Бизнес</div>
+            <div class="price-num">
+              6 900 ₽<span
+                class="muted"
+                style="font-size: 13px; font-weight: 400"
+              >
+                / мес</span
+              >
+            </div>
+            <div class="muted">До 5 доменов и поддоменов</div>
+            <ul class="check-list">
+              <li>Всё из тарифа «Старт»</li>
+              <li>Портал обмена документами 41-ФЗ</li>
+              <li>Ежедневный мониторинг 24/7</li>
+              <li>Выгрузка справок для РКН и суда</li>
+            </ul>
+            <a
+              href="/app"
+              class="btn btn-secondary btn-sm"
+              style="width: 100%; margin-top: 16px"
+              >Перейти в кабинет</a
+            >
+          </div>
+
+          <div class="price-card">
+            <div style="font-weight: 600">Под ключ / Агентствам</div>
+            <div class="price-num">от 19 900 ₽</div>
+            <div class="muted">25+ сайтов или настройка руками</div>
+            <ul class="check-list">
+              <li>Перенос Google Fonts локально</li>
+              <li>Настройка форм на Tilda / WP / Битрикс</li>
+              <li>Помощь с уведомлением pd.rkn.gov.ru</li>
+              <li>Кабинет для веб-студий и юристов</li>
+            </ul>
+            <a
+              href="/app"
+              class="btn btn-secondary btn-sm"
+              style="width: 100%; margin-top: 16px"
+              >Открыть панель</a
+            >
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div
+        class="container"
+        style="
+          display: flex;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 12px;
+        "
+      >
+        <div>
+          <strong>Щит-152</strong> — Платформа технического комплаенса 152-ФЗ,
+          41-ФЗ и 149-ФЗ
+        </div>
+        <div>
+          Все данные обрабатываются локально без сторонних зарубежных скриптов и
+          шрифтов
+        </div>
+      </div>
+    </footer>
+
+    <script src="/landing.js"></script>
   </body>
 </html>

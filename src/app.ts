@@ -60,6 +60,10 @@ export async function buildApp(config: AppConfig): Promise<AppContext> {
     timestamp: new Date().toISOString(),
   }));
 
+  app.get("/app", async (_request, reply) => {
+    return reply.sendFile("app.html");
+  });
+
   registerScanRoutes(app, repo, config);
   registerSiteRoutes(app, repo, config);
   registerWidgetRoutes(app, repo, config);
