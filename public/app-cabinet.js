@@ -126,6 +126,7 @@
     const site = sitesCache.find((s) => s.id === activeSiteId);
     if (!site) {
       updateReadinessUI(null);
+      renderLivePreview();
       return;
     }
 
