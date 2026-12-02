@@ -217,9 +217,7 @@ export function buildComplianceReport(
         fineMaxRub: isCritical ? 500_000 : 150_000,
         fixHint: `Замените или блокируйте до согласия: ${sig.ruAlternative}`,
         autoFixableByShield:
-          sig.category === "analytics" ||
-          sig.category === "fonts" ||
-          sig.category === "video",
+          sig.category === "analytics" || sig.category === "video",
       });
     }
   }
@@ -263,37 +261,63 @@ export function buildComplianceReport(
     });
   }
 
-  // 4. Cookies before consent
+  // 4. Cookies before consent / passive banner without opt-out
   const analyticsOrNonEssentialCookies = telemetry.cookiesBeforeConsent.filter(
     (c) =>
       !/^(PHPSESSID|JSESSIONID|csrftoken|__Host-|shield152_)/i.test(c.name),
   );
   if (
-    !dom.hasCookieBannerMarkup &&
     !dom.hasShieldWidget &&
     (analyticsOrNonEssentialCookies.length > 0 ||
       telemetry.foreignRequests.length > 0)
   ) {
-    findings.push({
-      code: "MISSING_COOKIE_BANNER",
-      severity: "high",
-      lawRef: "ст. 9, ст. 18.1 152-ФЗ, ч. 1 ст. 13.11 КоАП РФ",
-      title: "Отсутствует Cookie-баннер и блокировка трекеров до согласия",
-      description:
-        "РКН относит cookie и идентификаторы пользователей к ПДн. Отсутствует уведомление и механизм отказа от аналитических cookie до их установки.",
-      evidence:
-        analyticsOrNonEssentialCookies.length > 0
-          ? `Установлены cookie до согласия: ${analyticsOrNonEssentialCookies
-              .map((c) => c.name)
-              .slice(0, 5)
-              .join(", ")}`
-          : "Обнаружены трекеры при отсутствии cookie-баннера",
-      fineMinRub: 100_000,
-      fineMaxRub: 300_000,
-      fixHint:
-        "Включите Smart Cookie Banner в Shield152 — скрипты аналитики будут блокироваться до клика «Принять».",
-      autoFixableByShield: true,
-    });
+    if (!dom.hasCookieBannerMarkup) {
+      findings.push({
+        code: "MISSING_COOKIE_BANNER",
+        severity: "high",
+        lawRef: "ст. 9, ст. 18.1 152-ФЗ, ч. 1 ст. 13.11 КоАП РФ",
+        title: "Отсутствует Cookie-баннер и блокировка трекеров до согласия",
+        description:
+          "РКН относит cookie и идентификаторы пользователей к ПДн. Отсутствует уведомление и механизм отказа от аналитических cookie до их установки.",
+        evidence:
+          analyticsOrNonEssentialCookies.length > 0
+            ? `Установлены cookie до согласия: ${analyticsOrNonEssentialCookies
+                .map((c) => c.name)
+                .slice(0, 5)
+                .join(", ")}`
+            : "Обнаружены трекеры при отсутствии cookie-баннера",
+        fineMinRub: 100_000,
+        fineMaxRub: 300_000,
+        fixHint:
+          "Включите Smart Cookie Banner в Shield152 — скрипты аналитики будут блокироваться до клика «Принять».",
+        autoFixableByShield: true,
+      });
+    } else if (
+      !dom.hasCookieRejectOption ||
+      analyticsOrNonEssentialCookies.length > 0
+    ) {
+      findings.push({
+        code: "FORMAL_COOKIE_BANNER",
+        severity: "medium",
+        lawRef: "ст. 9, ст. 18.1 152-ФЗ",
+        title:
+          "Cookie-баннер носит формальный характер (нет отказа / блокировки)",
+        description:
+          "Баннер присутствует, но не даёт кнопки отказа («Только необходимые») и/или трекеры и cookie загружаются сразу до выбора пользователя.",
+        evidence:
+          analyticsOrNonEssentialCookies.length > 0
+            ? `Cookie до согласия: ${analyticsOrNonEssentialCookies
+                .map((c) => c.name)
+                .slice(0, 5)
+                .join(", ")}`
+            : "В баннере не обнаружена кнопка отказа / настройки cookie",
+        fineMinRub: 30_000,
+        fineMaxRub: 150_000,
+        fixHint:
+          "Замените пассивную плашку на Smart Cookie Banner Shield152 с кнопкой «Только необходимые» и блокировкой скриптов.",
+        autoFixableByShield: true,
+      });
+    }
   }
 
   // 5. Foreign OAuth logins (149-FZ / KoAP 13.55)
@@ -326,6 +350,11 @@ export function buildComplianceReport(
     const uniqueMessengers = Array.from(
       new Set(dom.foreignMessengerLinks.map((m) => m.messenger)),
     );
+    const uniqueLinks = Array.from(
+      new Set(
+        dom.foreignMessengerLinks.map((m) => `${m.messenger}: ${m.href}`),
+      ),
+    );
     findings.push({
       code: "FOREIGN_MESSENGERS_41FZ",
       severity: "high",
@@ -333,15 +362,12 @@ export function buildComplianceReport(
       title: `Ссылки/виджеты иностранных мессенджеров (${uniqueMessengers.join(", ")})`,
       description:
         "Передача клиентам платёжных документов, персональных данных и конфиденциальных консультаций через иностранные мессенджеры ограничена/запрещена 41-ФЗ для ряда субъектов и несёт риск штрафов и блокировок канала связи.",
-      evidence: dom.foreignMessengerLinks
-        .slice(0, 4)
-        .map((m) => `${m.messenger}: ${m.href}`)
-        .join("; "),
+      evidence: uniqueLinks.slice(0, 4).join("; "),
       fineMinRub: 100_000,
       fineMaxRub: 700_000,
       fixHint:
         "Переведите передачу сканов, договоров и персональных консультаций в защищённый мини-портал Shield152 (41-ФЗ).",
-      autoFixableByShield: true,
+      autoFixableByShield: false,
     });
   }
 

@@ -7,6 +7,7 @@ import { isPrivateOrReservedIp, validateScanTarget } from "../security/ssrf.js";
 import { analyzeHtmlDom } from "./dom-analyzer.js";
 import {
   FOREIGN_HOSTING_HEADER_HINTS,
+  FOREIGN_SCRIPT_SIGNATURES,
   matchForeignHostname,
   type ForeignSignature,
 } from "./foreign-signatures.js";
@@ -118,6 +119,20 @@ export async function scanWebsite(
                 signature: sig,
               });
             }
+            if (/google\.com\/recaptcha/i.test(reqUrl)) {
+              const recaptchaSig = FOREIGN_SCRIPT_SIGNATURES.find(
+                (s) => s.id === "google_recaptcha",
+              );
+              if (
+                recaptchaSig &&
+                !foreignRequestMap.has("www.google.com/recaptcha")
+              ) {
+                foreignRequestMap.set("www.google.com/recaptcha", {
+                  hostname: "www.google.com/recaptcha",
+                  signature: recaptchaSig,
+                });
+              }
+            }
           } catch {
             return route.abort();
           }
@@ -200,6 +215,20 @@ export async function scanWebsite(
     const sig = matchForeignHostname(resHost);
     if (sig && !foreignRequestMap.has(resHost)) {
       foreignRequestMap.set(resHost, { hostname: resHost, signature: sig });
+    }
+  }
+  if (
+    dom.hasGoogleRecaptchaUrl &&
+    !foreignRequestMap.has("www.google.com/recaptcha")
+  ) {
+    const recaptchaSig = FOREIGN_SCRIPT_SIGNATURES.find(
+      (s) => s.id === "google_recaptcha",
+    );
+    if (recaptchaSig) {
+      foreignRequestMap.set("www.google.com/recaptcha", {
+        hostname: "www.google.com/recaptcha",
+        signature: recaptchaSig,
+      });
     }
   }
 

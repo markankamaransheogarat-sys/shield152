@@ -61,3 +61,19 @@ test("analyzeHtmlDom recognizes Shield152 active protection and separate consent
   assert.equal(result.forms[0]?.hasBundledConsent, false);
   assert.equal(result.forms[0]?.hasSeparateMarketingCheckbox, true);
 });
+
+test("analyzeHtmlDom handles Clearfy-style passive cookie banner and instrumental case consent link", () => {
+  const html = `<!doctype html><html><body>
+    <form><input type="tel" name="phone" /><label><input type="checkbox" /> Ознакомлен с <a href="/consent-personal/">согласием</a></label></form>
+    <div>Этот сайт использует cookie для хранения данных. <button>OK</button></div>
+    <script src="https://www.google.com/recaptcha/api.js"></script>
+    <a href="/privacy-policy/">Политика конфиденциальности</a>
+    <footer><a href="/consent-personal/">согласием на обработку персональных данных</a></footer>
+  </body></html>`;
+
+  const result = analyzeHtmlDom(html, "https://clinic.example.ru/");
+  assert.equal(result.hasSeparateConsentPageLink, true);
+  assert.equal(result.hasCookieBannerMarkup, true);
+  assert.equal(result.hasCookieRejectOption, false);
+  assert.equal(result.hasGoogleRecaptchaUrl, true);
+});

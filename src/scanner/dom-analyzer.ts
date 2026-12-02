@@ -20,6 +20,8 @@ export interface DomAnalysisResult {
   privacyPolicyUrl: string | null;
   hasSeparateConsentPageLink: boolean;
   hasCookieBannerMarkup: boolean;
+  hasCookieRejectOption: boolean;
+  hasGoogleRecaptchaUrl: boolean;
   detectedInns: string[];
   detectedOgrns: string[];
   foreignMessengerLinks: Array<{ messenger: string; href: string }>;
@@ -35,7 +37,7 @@ const BUNDLED_OFFER_TERMS =
 const PDN_TERMS = /(персональн|пдн|152-фз|обработк[аеиу]\s+данных)/i;
 const MARKETING_TERMS = /(рассыл|реклам|маркетинг|акци|новост|предложени)/i;
 const CONSENT_DOC_TERMS =
-  /(согласи[еяю]\s+на\s+обработк|отдельн\w*\s+согласи)/i;
+  /(согласи(?:е|я|ю|ем|и)\s+на\s+обработк|отдельн\w*\s+согласи|\/consent[-_a-z0-9]*)/i;
 const PRIVACY_LINK_TERMS =
   /(политик[аиу]|конфиденциальност|обработк[аеи]\s+персональных|privacy)/i;
 
@@ -250,8 +252,17 @@ export function analyzeHtmlDom(
 
   const bodyText = $("body").text();
   const hasCookieBannerMarkup =
-    /(используем\s+cookie|файлы\s+cookie|куки|cookies)/i.test(bodyText) &&
-    /(принять|согласен|настро|отказаться|ok|понятно)/i.test(bodyText);
+    /(используе[тм]\s+(?:файлы\s+)?cookie|файлы\s+cookie|файл\w*\s+cookie|куки|cookies)/i.test(
+      bodyText,
+    ) &&
+    /(принять|соглас|настро|отказаться|отклон|хорошо|ok|понятно)/i.test(
+      bodyText,
+    );
+  const hasCookieRejectOption =
+    hasCookieBannerMarkup &&
+    /(отказаться|отклонить|только\s+необходимые|настро)/i.test(bodyText);
+  const hasGoogleRecaptchaUrl =
+    /google\.com\/recaptcha|recaptcha\.net\/recaptcha/i.test(html);
 
   // Extract INN (10 or 12 digits near "ИНН") and OGRN (13 or 15 digits near "ОГРН")
   const detectedInns = Array.from(
@@ -277,6 +288,8 @@ export function analyzeHtmlDom(
     privacyPolicyUrl,
     hasSeparateConsentPageLink,
     hasCookieBannerMarkup,
+    hasCookieRejectOption,
+    hasGoogleRecaptchaUrl,
     detectedInns,
     detectedOgrns,
     foreignMessengerLinks,
