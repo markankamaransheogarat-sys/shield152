@@ -1,5 +1,6 @@
 import dns from "node:dns/promises";
 import fs from "node:fs";
+import os from "node:os";
 import { chromium } from "playwright-core";
 import type { AppConfig } from "../config.js";
 import { isPrivateOrReservedIp, validateScanTarget } from "../security/ssrf.js";
@@ -32,9 +33,22 @@ export async function scanWebsite(
   const allowLocal = options.allowLocal ?? config.allowLocalScanTargets;
   const timeoutMs = options.timeoutMs ?? 15_000;
 
+  const selfOrigins = [
+    `http://localhost:${config.port}`,
+    `http://127.0.0.1:${config.port}`,
+  ];
+  for (const entries of Object.values(os.networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      if (entry.family === "IPv4") {
+        selfOrigins.push(`http://${entry.address}:${config.port}`);
+      }
+    }
+  }
+
   const target = await validateScanTarget(rawUrl, {
     allowLocal,
     allowSelfOrigin: config.publicBaseUrl,
+    allowSelfOrigins: selfOrigins,
   });
 
   // Resolve MX records best-effort

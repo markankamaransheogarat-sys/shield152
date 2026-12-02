@@ -84,7 +84,11 @@ export interface ValidatedTarget {
  */
 export async function validateScanTarget(
   rawInput: string,
-  options: { allowLocal?: boolean; allowSelfOrigin?: string } = {},
+  options: {
+    allowLocal?: boolean;
+    allowSelfOrigin?: string;
+    allowSelfOrigins?: string[];
+  } = {},
 ): Promise<ValidatedTarget> {
   const trimmed = rawInput.trim();
   if (!trimmed) {
@@ -117,11 +121,16 @@ export async function validateScanTarget(
     throw new SsrfValidationError("Отсутствует имя хоста");
   }
 
-  // Allow scanning the local built-in demo paths when explicitly pointing to own public origin
+  // Allow scanning the local built-in demo paths when explicitly pointing to own public/interface origin
+  const parsedOrigin = parsed.origin.toLowerCase();
   const isSelfDemo =
-    options.allowSelfOrigin &&
-    parsed.origin.toLowerCase() === options.allowSelfOrigin.toLowerCase() &&
-    parsed.pathname.startsWith("/demo/");
+    parsed.pathname.startsWith("/demo/") &&
+    ((options.allowSelfOrigin &&
+      parsedOrigin === options.allowSelfOrigin.toLowerCase()) ||
+      (options.allowSelfOrigins?.some(
+        (o) => o.toLowerCase() === parsedOrigin,
+      ) ??
+        false));
 
   if (options.allowLocal || isSelfDemo) {
     return {
