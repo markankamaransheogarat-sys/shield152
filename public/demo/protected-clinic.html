@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Демо-клиника «Здоровье+» (Под защитой Щит-152)</title>
+    <style>
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        max-width: 720px;
+        margin: 40px auto;
+        padding: 0 20px;
+        background: #ecfdf5;
+        color: #0f172a;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid #a7f3d0;
+        border-radius: 14px;
+        padding: 28px;
+      }
+      input[type="text"],
+      input[type="tel"],
+      input[type="email"] {
+        width: 100%;
+        padding: 10px;
+        margin: 8px 0 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+      }
+      button[type="submit"] {
+        background: #059669;
+        color: #fff;
+        border: none;
+        padding: 11px 18px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 700;
+      }
+      .notice {
+        background: #d1fae5;
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        margin-bottom: 16px;
+      }
+    </style>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var siteId = params.get("site_id");
+        if (siteId) {
+          var s = document.createElement("script");
+          s.src = "/cdn/shield.js?site_id=" + encodeURIComponent(siteId);
+          s.defer = true;
+          document.head.appendChild(s);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="card">
+      <div class="notice">
+        На этой странице подключён скрипт <code>shield.js</code>: внизу
+        появляется Cookie-баннер, форма автоматически защищается раздельными
+        чекбоксами (стандарт 01.09.2025), а отправка записывает доказательство в
+        журнал согласий.
+      </div>
+      <h1>Клиника «Здоровье+» — Безопасная запись</h1>
+
+      <form
+        id="demo-protected-form"
+        onsubmit="
+          event.preventDefault();
+          document.getElementById('done-msg').style.display = 'block';
+        "
+      >
+        <label>Ваше имя</label>
+        <input type="text" name="name" placeholder="Мария Смирнова" required />
+        <label>Телефон</label>
+        <input
+          type="tel"
+          name="phone"
+          placeholder="+7 999 123-45-67"
+          required
+        />
+        <label>Email</label>
+        <input type="email" name="email" placeholder="maria@example.ru" />
+        <button type="submit">Отправить заявку</button>
+      </form>
+
+      <div
+        id="done-msg"
+        style="
+          display: none;
+          margin-top: 14px;
+          padding: 12px;
+          background: #ecfdf5;
+          border: 1px solid #10b981;
+          border-radius: 8px;
+        "
+      >
+        Заявка отправлена! Откройте вкладку «Журнал согласий» в кабинете
+        Щит-152, чтобы увидеть новую запись с SHA-256 хэшем.
+      </div>
+
+      <hr style="margin: 24px 0" />
+      <footer style="font-size: 13px; color: #475569">
+        ООО «Здоровье Плюс» · ИНН 7701234567 · ОГРН 1177746000000
+      </footer>
+    </div>
+  </body>
+</html>

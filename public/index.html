@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>
+      Щит-152 — Автопилот комплаенса 152-ФЗ, 41-ФЗ и 149-ФЗ для бизнеса
+    </title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header>
+      <div class="container topbar">
+        <div class="brand">
+          <div class="brand-badge">Щ</div>
+          <div>
+            Щит-152
+            <span class="muted" style="font-weight: 500; font-size: 0.78rem"
+              >Автопилот комплаенса РФ</span
+            >
+          </div>
+        </div>
+        <nav class="nav-tabs">
+          <button class="tab-btn active" data-tab="scanner">
+            Рентген-сканер
+          </button>
+          <button class="tab-btn" data-tab="dashboard">
+            Сайты и 1 строка кода
+          </button>
+          <button class="tab-btn" data-tab="consents">Журнал согласий</button>
+          <button class="tab-btn" data-tab="documents">Документы и РКН</button>
+          <button class="tab-btn" data-tab="portal">Портал 41-ФЗ</button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- TAB 1: SCANNER -->
+      <section id="tab-scanner" class="panel active">
+        <div class="hero">
+          <h1>
+            Проверьте сайт на штрафы РКН (152-ФЗ, 41-ФЗ и 149-ФЗ) за 15 секунд
+          </h1>
+          <p>
+            Сканер проверяет раздельные согласия (правило с 01.09.2025),
+            предустановленные галочки, зарубежные трекеры/шрифты/OAuth
+            (Google/Apple), cookie до согласия и ссылки на WhatsApp/Telegram.
+          </p>
+          <form id="scan-form" class="scan-bar">
+            <input
+              id="scan-url"
+              type="text"
+              placeholder="Введите домен или URL, например: example.ru"
+              required
+            />
+            <button id="scan-submit" class="btn" type="submit">
+              Запустить рентген
+            </button>
+          </form>
+          <div class="demo-links">
+            <span>Быстрый тест на демо-сайтах:</span>
+            <button type="button" class="chip-btn" id="scan-demo-vuln">
+              Уязвимая клиника (демо)
+            </button>
+            <a
+              href="/demo/vulnerable-clinic.html"
+              target="_blank"
+              style="color: #7dd3fc"
+              >Открыть уязвимый сайт ↗</a
+            >
+            <a
+              href="/demo/protected-clinic.html"
+              target="_blank"
+              style="color: #6ee7b7"
+              >Открыть защищённый сайт ↗</a
+            >
+          </div>
+        </div>
+
+        <div id="scan-status" class="muted" style="margin-bottom: 14px"></div>
+        <div id="scan-result" style="display: none">
+          <div class="grid-4">
+            <div class="card">
+              <div class="metric-label">Индекс защиты</div>
+              <div class="metric-value" id="res-score">—</div>
+            </div>
+            <div class="card">
+              <div class="metric-label">Риск штрафов КоАП РФ</div>
+              <div
+                class="metric-value"
+                id="res-fines"
+                style="color: var(--red)"
+              >
+                —
+              </div>
+            </div>
+            <div class="card">
+              <div class="metric-label">Незащищённых форм ПДн</div>
+              <div class="metric-value" id="res-forms">—</div>
+            </div>
+            <div class="card">
+              <div class="metric-label">Зарубежных зависимостей / 41-ФЗ</div>
+              <div class="metric-value" id="res-foreign">—</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div
+              style="
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 12px;
+                margin-bottom: 14px;
+              "
+            >
+              <h2 style="margin: 0">Детальный разбор нарушений</h2>
+              <button id="btn-fix-from-scan" class="btn" type="button">
+                Подключить защиту этого сайта в 1 клик
+              </button>
+            </div>
+            <div id="res-findings"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: SITES & SHIELD.JS -->
+      <section id="tab-dashboard" class="panel">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Добавить сайт под защиту и 24/7 мониторинг</h2>
+            <form id="create-site-form">
+              <div class="form-grid">
+                <div class="field">
+                  <label>URL сайта *</label>
+                  <input
+                    id="site-url"
+                    type="text"
+                    placeholder="https://clinic.ru"
+                    required
+                  />
+                </div>
+                <div class="field">
+                  <label>Название компании / ИП</label>
+                  <input
+                    id="site-company"
+                    type="text"
+                    placeholder="ООО МедЦентр"
+                  />
+                </div>
+                <div class="field">
+                  <label>ИНН (10 или 12 цифр)</label>
+                  <input id="site-inn" type="text" placeholder="7701234567" />
+                </div>
+                <div class="field">
+                  <label>ОГРН / ОГРНИП</label>
+                  <input
+                    id="site-ogrn"
+                    type="text"
+                    placeholder="1177746000000"
+                  />
+                </div>
+                <div class="field">
+                  <label>Email для обращений ПДн</label>
+                  <input
+                    id="site-email"
+                    type="email"
+                    placeholder="privacy@clinic.ru"
+                  />
+                </div>
+                <div class="field">
+                  <label>Рег. № в реестре РКН (если есть)</label>
+                  <input id="site-rkn" type="text" placeholder="77-25-012345" />
+                </div>
+              </div>
+              <div
+                style="
+                  margin-top: 14px;
+                  display: flex;
+                  gap: 10px;
+                  align-items: center;
+                  flex-wrap: wrap;
+                "
+              >
+                <button class="btn" type="submit">
+                  Создать сайт и получить скрипт
+                </button>
+                <span class="muted" id="workspace-badge"></span>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Активный сайт и встраивание в 1 строку</h2>
+            <div class="field" style="margin-bottom: 12px">
+              <label>Выберите сайт</label>
+              <select id="active-site-select"></select>
+            </div>
+            <div id="active-site-details" class="muted">
+              Добавьте сайт слева, чтобы получить скрипт shield.js
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: 10px;
+            "
+          >
+            <h2 style="margin: 0">Мониторинг 24/7 и алерты</h2>
+            <button
+              id="btn-run-monitor"
+              class="btn btn-secondary"
+              type="button"
+            >
+              Запустить проверку сейчас
+            </button>
+          </div>
+          <div id="alerts-list" style="margin-top: 14px" class="muted">
+            Нет активных алертов
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: IMMUTABLE CONSENT LEDGER -->
+      <section id="tab-consents" class="panel">
+        <div class="card">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: 10px;
+              margin-bottom: 14px;
+            "
+          >
+            <div>
+              <h2 style="margin: 0">Неизменяемый журнал согласий (152-ФЗ)</h2>
+              <div class="muted">
+                Каждая запись связана с предыдущей хэшем SHA-256 —
+                доказательство для РКН и суда
+              </div>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center">
+              <span id="ledger-status" class="pill-ok"
+                >Ожидание выбора сайта</span
+              >
+              <button
+                id="btn-refresh-consents"
+                class="btn btn-secondary"
+                type="button"
+              >
+                Обновить
+              </button>
+            </div>
+          </div>
+          <div style="overflow-x: auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Дата (UTC)</th>
+                  <th>Тип</th>
+                  <th>Субъект (маск.)</th>
+                  <th>Страница</th>
+                  <th>Хэш записи</th>
+                  <th>Справка</th>
+                </tr>
+              </thead>
+              <tbody id="consents-tbody">
+                <tr>
+                  <td colspan="6" class="muted">Записей пока нет</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: LEGAL DOCUMENTS & RKN DRAFT -->
+      <section id="tab-documents" class="panel">
+        <div class="card">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: 12px;
+              margin-bottom: 14px;
+            "
+          >
+            <div>
+              <h2 style="margin: 0">
+                Пакет документов 152-ФЗ и черновик уведомления РКН
+              </h2>
+              <div class="muted">
+                Отдельное согласие ПДн (требование с 01.09.2025), отдельная
+                рассылка, Политика и РКН
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <select id="doc-kind-select">
+                <option value="consent">
+                  Отдельное согласие ПДн (01.09.2025)
+                </option>
+                <option value="marketing">Согласие на рассылку (38-ФЗ)</option>
+                <option value="privacy">Политика обработки ПДн</option>
+                <option value="cookies">Политика Cookie</option>
+                <option value="rkn_draft">Черновик уведомления РКН</option>
+              </select>
+              <button
+                id="btn-open-doc-html"
+                class="btn btn-secondary"
+                type="button"
+              >
+                Открыть публичную страницу ↗
+              </button>
+            </div>
+          </div>
+          <div id="doc-preview" class="doc-preview">
+            Выберите или создайте сайт во вкладке «Сайты и 1 строка кода».
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: 41-FZ PROTECTED CLIENT PORTAL -->
+      <section id="tab-portal" class="panel">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Создать защищённую комнату (вместо WhatsApp / Telegram)</h2>
+            <p class="muted">
+              По 41-ФЗ передача сканов паспортов, анализов, платёжных документов
+              и персональных консультаций через зарубежные мессенджеры
+              ограничена. Создайте комнату с 6-значным PIN и сроком
+              автоудаления.
+            </p>
+            <form id="create-room-form">
+              <div class="form-grid">
+                <div class="field">
+                  <label>Название сделки / обращения *</label>
+                  <input
+                    id="room-title"
+                    type="text"
+                    placeholder="Договор №412 — загрузка сканов"
+                    required
+                  />
+                </div>
+                <div class="field">
+                  <label>Имя клиента *</label>
+                  <input
+                    id="room-client"
+                    type="text"
+                    placeholder="Иван Петров"
+                    required
+                  />
+                </div>
+                <div class="field">
+                  <label>Срок жизни комнаты (дней)</label>
+                  <input
+                    id="room-ttl"
+                    type="number"
+                    value="14"
+                    min="1"
+                    max="90"
+                  />
+                </div>
+              </div>
+              <div style="margin-top: 14px">
+                <button class="btn" type="submit">
+                  Создать защищённую комнату
+                </button>
+              </div>
+            </form>
+            <div
+              id="room-created-banner"
+              style="display: none; margin-top: 14px"
+              class="finding-fix"
+            ></div>
+          </div>
+
+          <div class="card">
+            <h2>Активные комнаты клиентов</h2>
+            <div id="portal-rooms-list" class="muted">Комнат пока нет</div>
+          </div>
+        </div>
+
+        <div id="room-inspector" class="card" style="display: none">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: 10px;
+            "
+          >
+            <h3 id="inspector-title" style="margin: 0">Комната</h3>
+            <button id="btn-delete-room" class="btn btn-danger" type="button">
+              Удалить комнату и файлы
+            </button>
+          </div>
+          <div class="grid-2" style="margin-top: 14px">
+            <div>
+              <h4>Сообщения в защищённом чате</h4>
+              <div
+                id="inspector-messages"
+                class="doc-preview"
+                style="max-height: 240px"
+              ></div>
+              <form
+                id="operator-msg-form"
+                class="scan-bar"
+                style="margin-top: 10px"
+              >
+                <input
+                  id="operator-msg-body"
+                  type="text"
+                  placeholder="Ответить клиенту..."
+                  required
+                />
+                <button class="btn" type="submit">Отправить</button>
+              </form>
+            </div>
+            <div>
+              <h4>Загруженные клиентом файлы</h4>
+              <div id="inspector-files" class="muted">Файлов нет</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

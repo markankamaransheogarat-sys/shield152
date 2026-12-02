@@ -1,0 +1,126 @@
+import { DatabaseSync } from "node:sqlite";
+
+/**
+ * Initializes SQLite database with WAL mode, foreign keys, and schema migrations.
+ */
+export function openDatabase(dbPath: string): DatabaseSync {
+  const db = new DatabaseSync(dbPath);
+  db.exec("PRAGMA journal_mode = WAL;");
+  db.exec("PRAGMA foreign_keys = ON;");
+  db.exec("PRAGMA synchronous = NORMAL;");
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS workspaces (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      api_key_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS sites (
+      id TEXT PRIMARY KEY,
+      workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      domain TEXT NOT NULL,
+      url TEXT NOT NULL,
+      company_name TEXT NOT NULL DEFAULT '',
+      inn TEXT NOT NULL DEFAULT '',
+      ogrn TEXT NOT NULL DEFAULT '',
+      contact_email TEXT NOT NULL DEFAULT '',
+      legal_address TEXT NOT NULL DEFAULT '',
+      rkn_reg_number TEXT NOT NULL DEFAULT '',
+      monitoring_enabled INTEGER NOT NULL DEFAULT 1,
+      widget_config_json TEXT NOT NULL,
+      last_scan_id TEXT,
+      last_score INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_sites_workspace ON sites(workspace_id);
+
+    CREATE TABLE IF NOT EXISTS scans (
+      id TEXT PRIMARY KEY,
+      site_id TEXT REFERENCES sites(id) ON DELETE CASCADE,
+      url TEXT NOT NULL,
+      hostname TEXT NOT NULL,
+      score INTEGER NOT NULL,
+      fine_min_rub INTEGER NOT NULL,
+      fine_max_rub INTEGER NOT NULL,
+      fingerprint_hash TEXT NOT NULL,
+      report_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_scans_site_created ON scans(site_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS alerts (
+      id TEXT PRIMARY KEY,
+      site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+      scan_id TEXT NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+      severity TEXT NOT NULL,
+      title TEXT NOT NULL,
+      details TEXT NOT NULL,
+      acknowledged INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_alerts_site ON alerts(site_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS consents (
+      id TEXT PRIMARY KEY,
+      site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+      consent_type TEXT NOT NULL,
+      document_version_hash TEXT NOT NULL,
+      subject_hint TEXT NOT NULL,
+      ip_hash TEXT NOT NULL,
+      user_agent TEXT NOT NULL,
+      page_url TEXT NOT NULL,
+      prev_hash TEXT NOT NULL,
+      record_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_consents_site_created ON consents(site_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS portal_rooms (
+      id TEXT PRIMARY KEY,
+      workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      site_id TEXT REFERENCES sites(id) ON DELETE SET NULL,
+      token TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      client_name TEXT NOT NULL,
+      pin_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_portal_rooms_workspace ON portal_rooms(workspace_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS portal_messages (
+      id TEXT PRIMARY KEY,
+      room_id TEXT NOT NULL REFERENCES portal_rooms(id) ON DELETE CASCADE,
+      sender_role TEXT NOT NULL,
+      sender_name TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_portal_messages_room ON portal_messages(room_id, created_at ASC);
+
+    CREATE TABLE IF NOT EXISTS portal_files (
+      id TEXT PRIMARY KEY,
+      room_id TEXT NOT NULL REFERENCES portal_rooms(id) ON DELETE CASCADE,
+      sender_role TEXT NOT NULL,
+      original_name TEXT NOT NULL,
+      stored_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL,
+      sha256_hash TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_portal_files_room ON portal_files(room_id, created_at DESC);
+  `);
+
+  return db;
+}

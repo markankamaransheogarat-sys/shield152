@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>
+      Демо-клиника «Здоровье+» (Уязвимый сайт до подключения Щит-152)
+    </title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap"
+    />
+    <script
+      async
+      src="https://www.googletagmanager.com/gtag/js?id=G-DEMO12345"
+    ></script>
+    <style>
+      body {
+        font-family: Inter, sans-serif;
+        max-width: 720px;
+        margin: 40px auto;
+        padding: 0 20px;
+        background: #fff7ed;
+        color: #1e293b;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid #fed7aa;
+        border-radius: 14px;
+        padding: 28px;
+      }
+      input[type="text"],
+      input[type="tel"],
+      input[type="email"] {
+        width: 100%;
+        padding: 10px;
+        margin: 8px 0 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+      }
+      button {
+        background: #ea580c;
+        color: #fff;
+        border: none;
+        padding: 11px 18px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Клиника «Здоровье+» — Запись на приём (Демо с нарушениями)</h1>
+      <p>
+        Этот демонстрационный лендинг специально содержит типовые ошибки бизнеса
+        в РФ:
+      </p>
+
+      <form action="#submitted" method="post">
+        <label>Ваше имя</label>
+        <input type="text" name="name" placeholder="Иван Иванов" required />
+        <label>Телефон</label>
+        <input
+          type="tel"
+          name="phone"
+          placeholder="+7 999 000-00-00"
+          required
+        />
+        <label>Email</label>
+        <input type="email" name="email" placeholder="patient@mail.ru" />
+
+        <label style="display: block; margin-bottom: 14px; font-size: 13px">
+          <input type="checkbox" checked />
+          Я принимаю условия публичной оферты, даю согласие на обработку
+          персональных данных и получение рекламной рассылки
+        </label>
+
+        <button type="submit">Записаться</button>
+      </form>
+
+      <hr style="margin: 24px 0" />
+      <p>
+        <a href="https://accounts.google.com/o/oauth2/auth"
+          >Войти через Google</a
+        >
+        |
+        <a href="https://wa.me/79990000000"
+          >Отправить анализы и скан паспорта в WhatsApp</a
+        >
+      </p>
+    </div>
+  </body>
+</html>
