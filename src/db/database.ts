@@ -29,6 +29,8 @@ export function openDatabase(dbPath: string): DatabaseSync {
       legal_address TEXT NOT NULL DEFAULT '',
       rkn_reg_number TEXT NOT NULL DEFAULT '',
       monitoring_enabled INTEGER NOT NULL DEFAULT 1,
+      notify_telegram_chat_id TEXT NOT NULL DEFAULT '',
+      notify_webhook_url TEXT NOT NULL DEFAULT '',
       widget_config_json TEXT NOT NULL,
       last_scan_id TEXT,
       last_score INTEGER,
@@ -121,6 +123,22 @@ export function openDatabase(dbPath: string): DatabaseSync {
 
     CREATE INDEX IF NOT EXISTS idx_portal_files_room ON portal_files(room_id, created_at DESC);
   `);
+
+  // Safe idempotent migrations for existing SQLite databases
+  const siteCols = db.prepare(`PRAGMA table_info(sites)`).all() as Array<{
+    name: string;
+  }>;
+  const colNames = new Set(siteCols.map((c) => c.name));
+  if (!colNames.has("notify_telegram_chat_id")) {
+    db.exec(
+      `ALTER TABLE sites ADD COLUMN notify_telegram_chat_id TEXT NOT NULL DEFAULT ''`,
+    );
+  }
+  if (!colNames.has("notify_webhook_url")) {
+    db.exec(
+      `ALTER TABLE sites ADD COLUMN notify_webhook_url TEXT NOT NULL DEFAULT ''`,
+    );
+  }
 
   return db;
 }

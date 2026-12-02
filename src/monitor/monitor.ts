@@ -7,6 +7,7 @@ import type {
 } from "../db/repositories.js";
 import { scanWebsite } from "../scanner/scanner.js";
 import type { ComplianceReport } from "../scanner/scorer.js";
+import { dispatchMonitorAlerts } from "./notifier.js";
 
 export interface MonitorRunResult {
   site: SiteRecord;
@@ -98,6 +99,10 @@ export async function runSiteCheck(
         details: `Индекс защиты: ${report.score}/100. Нарушений: ${report.findings.filter((f) => f.severity !== "info").length}.`,
       }),
     );
+  }
+
+  if (alertsCreated.length > 0) {
+    await dispatchMonitorAlerts(site, alertsCreated, config);
   }
 
   return { site, scan, report, alertsCreated };

@@ -48,6 +48,8 @@ export interface SiteRecord {
   legal_address: string;
   rkn_reg_number: string;
   monitoring_enabled: number;
+  notify_telegram_chat_id: string;
+  notify_webhook_url: string;
   widget_config_json: string;
   last_scan_id: string | null;
   last_score: number | null;
@@ -166,6 +168,8 @@ export class ShieldRepository {
     contactEmail?: string;
     legalAddress?: string;
     rknRegNumber?: string;
+    notifyTelegramChatId?: string;
+    notifyWebhookUrl?: string;
     widgetConfig?: Partial<WidgetConfig>;
   }): SiteRecord {
     const id = `site_${generateToken(10)}`;
@@ -180,8 +184,9 @@ export class ShieldRepository {
         `INSERT INTO sites (
           id, workspace_id, domain, url, company_name, inn, ogrn,
           contact_email, legal_address, rkn_reg_number,
-          monitoring_enabled, widget_config_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+          monitoring_enabled, notify_telegram_chat_id, notify_webhook_url,
+          widget_config_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -194,6 +199,8 @@ export class ShieldRepository {
         input.contactEmail ?? "",
         input.legalAddress ?? "",
         input.rknRegNumber ?? "",
+        input.notifyTelegramChatId ?? "",
+        input.notifyWebhookUrl ?? "",
         JSON.stringify(widgetConfig),
         now,
         now,
@@ -234,6 +241,8 @@ export class ShieldRepository {
       legalAddress?: string;
       rknRegNumber?: string;
       monitoringEnabled?: boolean;
+      notifyTelegramChatId?: string;
+      notifyWebhookUrl?: string;
       widgetConfig?: Partial<WidgetConfig>;
     },
   ): SiteRecord | undefined {
@@ -255,6 +264,7 @@ export class ShieldRepository {
         `UPDATE sites SET
           company_name = ?, inn = ?, ogrn = ?, contact_email = ?,
           legal_address = ?, rkn_reg_number = ?, monitoring_enabled = ?,
+          notify_telegram_chat_id = ?, notify_webhook_url = ?,
           widget_config_json = ?, updated_at = ?
         WHERE id = ? AND workspace_id = ?`,
       )
@@ -270,6 +280,8 @@ export class ShieldRepository {
             ? 1
             : 0
           : existing.monitoring_enabled,
+        patch.notifyTelegramChatId ?? existing.notify_telegram_chat_id,
+        patch.notifyWebhookUrl ?? existing.notify_webhook_url,
         JSON.stringify(mergedConfig),
         now,
         siteId,

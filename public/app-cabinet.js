@@ -143,6 +143,10 @@
       cfg.enableMarketingCheckbox !== false;
 
     document.getElementById("embed-snippet").textContent = site.embedSnippet;
+    document.getElementById("notify-tg-chat").value =
+      site.notify_telegram_chat_id || "";
+    document.getElementById("notify-webhook").value =
+      site.notify_webhook_url || "";
     document.getElementById("link-test-demo").href =
       `${window.location.origin}/demo/protected-clinic.html?site_id=${encodeURIComponent(site.id)}`;
 
@@ -397,6 +401,21 @@
     document.getElementById("cms-guide-text").innerHTML =
       CMS_GUIDES[activeCms] || CMS_GUIDES.html;
   });
+
+  document
+    .getElementById("btn-download-wp")
+    .addEventListener("click", async () => {
+      if (!activeSiteId) return alert("Сначала добавьте сайт.");
+      const res = await authFetch(
+        `/api/v1/sites/${activeSiteId}/wordpress-plugin.zip`,
+      );
+      if (!res.ok) return alert("Не удалось скачать плагин");
+      const blob = await res.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "shield152-compliance.zip";
+      a.click();
+    });
 
   document
     .getElementById("btn-copy-snippet")
@@ -655,6 +674,70 @@
         btn.disabled = false;
         btn.textContent = "Запустить проверку сейчас";
       }
+    });
+
+  document
+    .getElementById("notify-settings-form")
+    .addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!activeSiteId) return alert("Сначала добавьте сайт.");
+      const btn = document.getElementById("btn-save-notify");
+      const res = await authFetch(`/api/v1/sites/${activeSiteId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          notifyTelegramChatId: document
+            .getElementById("notify-tg-chat")
+            .value.trim(),
+          notifyWebhookUrl: document
+            .getElementById("notify-webhook")
+            .value.trim(),
+        }),
+      });
+      if (res.ok) {
+        flashBtn(btn, "Сохранено ✓");
+        await loadSites();
+      } else {
+        const d = await res.json();
+        alert(d.message || "Ошибка сохранения каналов");
+      }
+    });
+
+  document
+    .getElementById("btn-test-notify")
+    .addEventListener("click", async () => {
+      if (!activeSiteId) return alert("Сначала добавьте сайт.");
+      const st = document.getElementById("notify-status");
+      st.textContent = "Отправка теста...";
+      const res = await authFetch(
+        `/api/v1/sites/${activeSiteId}/alerts/test-notify`,
+        { method: "POST" },
+      );
+      const data = await res.json();
+      const o = data.outcome || {};
+      st.textContent = `Telegram: ${o.telegramSent ? "отправлено" : "не настроен/ошибка"} · Webhook: ${o.webhookSent ? "отправлено" : "не настроен/ошибка"}${o.errors?.length ? ` (${o.errors.join("; ")})` : ""}`;
+    });
+
+  document
+    .getElementById("btn-open-wl-report")
+    .addEventListener("click", async () => {
+      const site = sitesCache.find((s) => s.id === activeSiteId);
+      if (!site || !site.last_scan_id)
+        return alert(
+          "Сначала выполните проверку сайта во вкладке «Мониторинг 24/7».",
+        );
+      const q = new URLSearchParams({
+        agencyName: document.getElementById("wl-agency-name").value.trim(),
+        agencyContacts: document
+          .getElementById("wl-agency-contacts")
+          .value.trim(),
+        clientCompany: site.company_name || site.domain,
+        hideBrand: "1",
+      });
+      window.open(
+        `/api/v1/scans/${encodeURIComponent(site.last_scan_id)}/report?${q.toString()}`,
+        "_blank",
+      );
     });
 
   loadSites();

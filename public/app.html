@@ -425,13 +425,22 @@
                   Вставьте строку перед закрывающим тегом
                   <code>&lt;/head&gt;</code> в шаблоне сайта.
                 </div>
-                <button
-                  class="btn btn-secondary btn-sm"
-                  id="btn-copy-snippet"
-                  type="button"
-                >
-                  Копировать код
-                </button>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                  <button
+                    class="btn btn-primary btn-sm"
+                    id="btn-download-wp"
+                    type="button"
+                  >
+                    Скачать плагин WordPress (.zip)
+                  </button>
+                  <button
+                    class="btn btn-secondary btn-sm"
+                    id="btn-copy-snippet"
+                    type="button"
+                  >
+                    Копировать код
+                  </button>
+                </div>
               </div>
             </div>
           </section>
@@ -706,6 +715,103 @@
               </div>
               <div id="alerts-list" class="muted">
                 Инцидентов не зафиксировано.
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <h2 style="margin: 0 0 8px; font-size: 16px">
+                  Уведомления о нарушениях (Telegram и Webhook)
+                </h2>
+                <p class="muted" style="margin: 0 0 12px">
+                  При появлении новой формы без галочки или падении индекса
+                  система отправит алерт.
+                </p>
+                <form id="notify-settings-form">
+                  <div class="form-grid">
+                    <div class="field">
+                      <label>Telegram Chat ID</label>
+                      <input
+                        id="notify-tg-chat"
+                        type="text"
+                        placeholder="123456789 или -100..."
+                      />
+                    </div>
+                    <div class="field">
+                      <label>Webhook URL (HMAC-SHA256)</label>
+                      <input
+                        id="notify-webhook"
+                        type="url"
+                        placeholder="https://crm.company.ru/hook"
+                      />
+                    </div>
+                  </div>
+                  <div
+                    style="
+                      margin-top: 12px;
+                      display: flex;
+                      gap: 8px;
+                      flex-wrap: wrap;
+                    "
+                  >
+                    <button
+                      class="btn btn-primary btn-sm"
+                      id="btn-save-notify"
+                      type="submit"
+                    >
+                      Сохранить каналы
+                    </button>
+                    <button
+                      class="btn btn-secondary btn-sm"
+                      id="btn-test-notify"
+                      type="button"
+                    >
+                      Отправить тест
+                    </button>
+                  </div>
+                  <div
+                    id="notify-status"
+                    class="muted"
+                    style="margin-top: 8px"
+                  ></div>
+                </form>
+              </div>
+
+              <div class="card">
+                <h2 style="margin: 0 0 8px; font-size: 16px">
+                  White-Label отчёт для клиентов (PDF)
+                </h2>
+                <p class="muted" style="margin: 0 0 12px">
+                  Сформируйте брендированный протокол аудита со своим названием
+                  и контактами.
+                </p>
+                <div class="form-grid">
+                  <div class="field">
+                    <label>Название студии / компании</label>
+                    <input
+                      id="wl-agency-name"
+                      type="text"
+                      placeholder="Digital Agency"
+                    />
+                  </div>
+                  <div class="field">
+                    <label>Контакты / подпись</label>
+                    <input
+                      id="wl-agency-contacts"
+                      type="text"
+                      placeholder="hello@agency.ru · +7 999 000-00-00"
+                    />
+                  </div>
+                </div>
+                <div style="margin-top: 12px">
+                  <button
+                    class="btn btn-secondary btn-sm"
+                    id="btn-open-wl-report"
+                    type="button"
+                  >
+                    Открыть White-Label отчёт ↗
+                  </button>
+                </div>
               </div>
             </div>
           </section>

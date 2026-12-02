@@ -13,6 +13,7 @@ export interface AppConfig {
   allowLocalScanTargets: boolean;
   monitorIntervalMs: number;
   dadataApiKey: string;
+  telegramBotToken: string;
 }
 
 /**
@@ -57,5 +58,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
       overrides.monitorIntervalMs ??
       Number(process.env.MONITOR_INTERVAL_MS ?? 3_600_000),
     dadataApiKey: overrides.dadataApiKey ?? process.env.DADATA_API_KEY ?? "",
+    telegramBotToken:
+      overrides.telegramBotToken ?? process.env.TELEGRAM_BOT_TOKEN ?? "",
   };
 }

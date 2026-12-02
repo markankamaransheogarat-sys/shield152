@@ -2,7 +2,9 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppConfig } from "../config.js";
 import type { ShieldRepository } from "../db/repositories.js";
+import { renderAuditReportHtml } from "../docs/audit-report.js";
 import { scanWebsite } from "../scanner/scanner.js";
+import type { ComplianceReport } from "../scanner/scorer.js";
 import { InMemoryRateLimiter } from "../security/auth.js";
 import { SsrfValidationError } from "../security/ssrf.js";
 
@@ -79,4 +81,29 @@ export function registerScanRoutes(
       });
     },
   );
+
+  app.get<{
+    Params: { scanId: string };
+    Querystring: {
+      agencyName?: string;
+      agencyContacts?: string;
+      clientCompany?: string;
+      hideBrand?: string;
+    };
+  }>("/api/v1/scans/:scanId/report", async (request, reply) => {
+    const record = repo.getScanById(request.params.scanId);
+    if (!record) {
+      return reply
+        .code(404)
+        .send({ error: "NOT_FOUND", message: "Отчёт не найден" });
+    }
+    const report = JSON.parse(record.report_json) as ComplianceReport;
+    const html = renderAuditReportHtml(report, {
+      agencyName: request.query.agencyName,
+      agencyContacts: request.query.agencyContacts,
+      clientCompany: request.query.clientCompany,
+      hidePlatformBranding: request.query.hideBrand === "1",
+    });
+    return reply.type("text/html; charset=utf-8").send(html);
+  });
 }

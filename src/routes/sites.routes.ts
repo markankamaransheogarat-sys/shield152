@@ -3,6 +3,8 @@ import { z } from "zod";
 import type { AppConfig } from "../config.js";
 import type { ShieldRepository } from "../db/repositories.js";
 import { runSiteCheck } from "../monitor/monitor.js";
+import { dispatchMonitorAlerts } from "../monitor/notifier.js";
+import { buildWordPressPluginZip } from "../plugins/wordpress.js";
 import { requireWorkspaceAuth } from "../security/auth.js";
 import { SsrfValidationError, validateScanTarget } from "../security/ssrf.js";
 
@@ -58,6 +60,8 @@ const updateSiteSchema = z.object({
   legalAddress: z.string().max(300).optional(),
   rknRegNumber: z.string().max(80).optional(),
   monitoringEnabled: z.boolean().optional(),
+  notifyTelegramChatId: z.string().max(64).optional(),
+  notifyWebhookUrl: z.string().url().or(z.literal("")).optional(),
   widgetConfig: widgetConfigPatchSchema,
 });
 
@@ -259,6 +263,57 @@ export function registerSiteRoutes(
           .send({ error: "NOT_FOUND", message: "Алерт не найден" });
       }
       return reply.send({ ok: true });
+    },
+  );
+
+  app.get<{ Params: { siteId: string } }>(
+    "/api/v1/sites/:siteId/wordpress-plugin.zip",
+    { preHandler: auth },
+    async (request, reply) => {
+      const site = repo.getSiteById(request.params.siteId);
+      if (!site || site.workspace_id !== request.workspace!.id) {
+        return reply
+          .code(404)
+          .send({ error: "NOT_FOUND", message: "Сайт не найден" });
+      }
+      const zipBuffer = buildWordPressPluginZip(site, config.publicBaseUrl);
+      return reply
+        .header("Content-Type", "application/zip")
+        .header(
+          "Content-Disposition",
+          'attachment; filename="shield152-compliance.zip"',
+        )
+        .send(zipBuffer);
+    },
+  );
+
+  app.post<{ Params: { siteId: string } }>(
+    "/api/v1/sites/:siteId/alerts/test-notify",
+    { preHandler: auth },
+    async (request, reply) => {
+      const site = repo.getSiteById(request.params.siteId);
+      if (!site || site.workspace_id !== request.workspace!.id) {
+        return reply
+          .code(404)
+          .send({ error: "NOT_FOUND", message: "Сайт не найден" });
+      }
+      const outcome = await dispatchMonitorAlerts(
+        site,
+        [
+          {
+            id: "alrt_test",
+            site_id: site.id,
+            scan_id: site.last_scan_id ?? "scan_test",
+            severity: "medium",
+            title: `Тестовое уведомление мониторинга ${site.domain}`,
+            details: "Канал оповещений 24/7 Щит-152 подключён и работает.",
+            acknowledged: 0,
+            created_at: new Date().toISOString(),
+          },
+        ],
+        config,
+      );
+      return reply.send({ outcome });
     },
   );
 }

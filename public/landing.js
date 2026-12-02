@@ -2,6 +2,7 @@
   "use strict";
 
   let lastReport = null;
+  let lastScanId = "";
   let activeFilter = "all";
 
   const scanForm = document.getElementById("scan-form");
@@ -50,6 +51,7 @@
         return;
       }
       lastReport = data.report;
+      lastScanId = data.scanId || "";
       renderPassport(lastReport);
       renderMatrix();
       scanStatus.style.display = "none";
@@ -216,9 +218,16 @@
     runScan(`${window.location.origin}/demo/vulnerable-clinic.html`);
   });
 
-  document
-    .getElementById("btn-print-report")
-    .addEventListener("click", () => window.print());
+  document.getElementById("btn-print-report").addEventListener("click", () => {
+    if (lastScanId) {
+      window.open(
+        `/api/v1/scans/${encodeURIComponent(lastScanId)}/report`,
+        "_blank",
+      );
+    } else {
+      window.print();
+    }
+  });
 
   document.getElementById("btn-fix-from-scan").addEventListener("click", () => {
     const u = lastReport?.url || scanUrlInput.value.trim();
