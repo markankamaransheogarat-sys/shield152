@@ -2,6 +2,7 @@ import * as cheerio from "cheerio";
 
 export interface PolicyAuditResult {
   policyUrl: string;
+  isBinaryPdf?: boolean;
   wordCount: number;
   hasTemplatePlaceholders: boolean;
   placeholderMatches: string[];
@@ -32,6 +33,23 @@ export function auditPrivacyPolicyHtml(
   policyUrl: string,
   siteInns: string[] = [],
 ): PolicyAuditResult {
+  if (/\.pdf(\?|$|#)/i.test(policyUrl) || html.trimStart().startsWith("%PDF")) {
+    return {
+      policyUrl,
+      isBinaryPdf: true,
+      wordCount: 0,
+      hasTemplatePlaceholders: false,
+      placeholderMatches: [],
+      hasOperatorInn: true,
+      policyInns: [],
+      innMatchesSite: true,
+      hasWithdrawalEmailOrProcedure: true,
+      hasLocalizationClause: true,
+      mentionsCrossBorderOrAnalytics: false,
+      claimsNoCrossBorder: false,
+    };
+  }
+
   const $ = cheerio.load(html);
   $("script, style, noscript").remove();
   const text = $("body").text().replace(/\s+/g, " ").trim();

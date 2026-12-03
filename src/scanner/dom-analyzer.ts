@@ -34,7 +34,9 @@ export interface DomAnalysisResult {
 }
 
 const PII_INPUT_HINTS =
-  /(phone|tel|телефон|mail|email|почт|name|имя|фио|fam|passport|паспорт|inn|инн|snils|снилс|address|адрес|comment|сообщ)/i;
+  /(phone|tel|телефон|mail|email|почт|name|имя|фио|fam|passport|паспорт|inn|инн|snils|снилс|address|адрес|comment|komment|сообщ|zovut)/i;
+const SEARCH_INPUT_HINTS =
+  /(^|\b)(q|s|search|query|poisk|keys_search|keyword|searchword|найт|поиск|введите слово)(\b|$)/i;
 
 const BUNDLED_OFFER_TERMS =
   /(оферт|договор|пользовательск|правил|условиями\s+сервиса)/i;
@@ -186,6 +188,11 @@ export function analyzeHtmlDom(
   $("form").each((index, formEl) => {
     const $form = $(formEl);
     const action = ($form.attr("action") ?? "").trim();
+    const isSearchForm =
+      ($form.attr("role") ?? "").toLowerCase() === "search" ||
+      /(\/search|\/poisk|\?s=|search-form)/i.test(
+        `${action} ${$form.attr("class") ?? ""} ${$form.attr("id") ?? ""}`,
+      );
     const piiFields: string[] = [];
 
     $form.find("input, textarea, select").each((_, inputEl) => {
@@ -195,30 +202,37 @@ export function analyzeHtmlDom(
         type === "submit" ||
         type === "button" ||
         type === "checkbox" ||
-        type === "radio"
+        type === "radio" ||
+        type === "search" ||
+        type === "url"
       ) {
         return;
       }
+      const rawName = $(inputEl).attr("name") ?? "";
+      const rawId = $(inputEl).attr("id") ?? "";
+      const rawPlaceholder = $(inputEl).attr("placeholder") ?? "";
       const descriptor = [
-        $(inputEl).attr("name") ?? "",
-        $(inputEl).attr("id") ?? "",
-        $(inputEl).attr("placeholder") ?? "",
+        rawName,
+        rawId,
+        rawPlaceholder,
         $(inputEl).attr("aria-label") ?? "",
         type,
       ].join(" ");
-      if (
-        PII_INPUT_HINTS.test(descriptor) ||
-        type === "tel" ||
-        type === "email" ||
-        type === "text"
-      ) {
-        piiFields.push(
-          (
-            $(inputEl).attr("name") ||
-            $(inputEl).attr("placeholder") ||
-            type
-          ).trim(),
-        );
+
+      const isExplicitPii =
+        PII_INPUT_HINTS.test(descriptor) || type === "tel" || type === "email";
+      const isSearchInput =
+        SEARCH_INPUT_HINTS.test(rawName) ||
+        SEARCH_INPUT_HINTS.test(rawPlaceholder) ||
+        /^https?:\/\//i.test(rawPlaceholder.trim()) ||
+        (isSearchForm && !isExplicitPii);
+
+      if (isSearchInput && !isExplicitPii) {
+        return;
+      }
+
+      if (isExplicitPii || type === "text") {
+        piiFields.push((rawName || rawPlaceholder || type).trim());
       }
     });
 

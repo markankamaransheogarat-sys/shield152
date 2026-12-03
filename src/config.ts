@@ -66,7 +66,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     chromiumPath:
       overrides.chromiumPath ??
       process.env.CHROMIUM_PATH ??
-      "/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+      "/opt/ms-playwright/chromium-1255/chrome-linux64/chrome",
     enablePlaywright:
       overrides.enablePlaywright ??
       (process.env.ENABLE_PLAYWRIGHT ?? "true") !== "false",

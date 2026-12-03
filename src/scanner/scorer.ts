@@ -182,6 +182,21 @@ export function buildComplianceReport(
         "Опубликуйте Политику через мастер документов Shield152 и добавьте ссылку в футер.",
       autoFixableByShield: true,
     });
+  } else if (policyAudit?.isBinaryPdf) {
+    findings.push({
+      code: "POLICY_PDF_DOCUMENT",
+      severity: "info",
+      lawRef: "ст. 18.1 152-ФЗ",
+      title: "Политика ПДн размещена в формате PDF",
+      description:
+        "Документ опубликован как PDF-файл: для мгновенной индексации и удобного просмотра на смартфонах рекомендуется дублировать текст HTML-страницей.",
+      evidence: policyAudit.policyUrl,
+      fineMinRub: 0,
+      fineMaxRub: 0,
+      fixHint:
+        "Убедитесь, что внутри PDF указаны ИНН, email отзыва согласия и пункт о локализации баз данных в РФ.",
+      autoFixableByShield: false,
+    });
   } else if (policyAudit) {
     if (policyAudit.hasTemplatePlaceholders) {
       findings.push({
@@ -385,7 +400,9 @@ export function buildComplianceReport(
   // 4. Cookies before consent / passive banner without opt-out
   const analyticsOrNonEssentialCookies = telemetry.cookiesBeforeConsent.filter(
     (c) =>
-      !/^(PHPSESSID|JSESSIONID|csrftoken|__Host-|shield152_)/i.test(c.name),
+      !/^(PHPSESSID|JSESSIONID|csrftoken|XSRF-TOKEN|laravel_session|__ddg\d+_|__cf_bm|cf_clearance|__Host-|shield152_)/i.test(
+        c.name,
+      ),
   );
   if (
     !dom.hasShieldWidget &&
