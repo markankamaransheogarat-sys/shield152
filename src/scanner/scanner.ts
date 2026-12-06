@@ -113,13 +113,21 @@ export async function scanWebsite(
   const pagesScanned: string[] = [];
   let engine: "playwright" | "http-fallback" = "http-fallback";
 
+  const configuredPath = config.chromiumPath;
+  const resolvedExecutablePath =
+    configuredPath && fs.existsSync(configuredPath)
+      ? configuredPath
+      : fs.existsSync(chromium.executablePath())
+        ? chromium.executablePath()
+        : undefined;
+
   const canUsePlaywright =
-    config.enablePlaywright && fs.existsSync(config.chromiumPath);
+    config.enablePlaywright && Boolean(resolvedExecutablePath);
 
   if (canUsePlaywright) {
     try {
       const browser = await chromium.launch({
-        executablePath: config.chromiumPath,
+        executablePath: resolvedExecutablePath,
         headless: true,
         args: [
           "--no-sandbox",
